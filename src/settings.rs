@@ -239,23 +239,7 @@ function switchTab(name) {{
 }
 
 fn default_config_toml() -> String {
-    r#"[asr]
-n_threads = 4
-decoding_method = "greedy_search"
-model_type = "transducer"
-
-[audio]
-sample_rate = 16000
-channels = 1
-vad_threshold = 0.01
-silence_duration_ms = 500
-min_speech_duration_ms = 300
-buffer_frames = 1024
-use_vad_endpoint = false
-
-[hotkey]
-toggle = "Ctrl+Alt+V"
-"#.to_string()
+    crate::config::DEFAULT_TOML.to_string()
 }
 
 fn html_escape(s: &str) -> String {

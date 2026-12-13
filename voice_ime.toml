@@ -1,0 +1,27 @@
+# voice_ime 設定檔
+#
+# 只列出最常用的參數；沒寫的項目一律沿用預設值。
+# 檔案位置：voice_ime.exe 同目錄。修改後重新啟動程式生效。
+
+[hotkey]
+# 按住說話的鍵：RightAlt（預設）/ CapsLock / Ctrl+Alt+V 等
+toggle = "RightAlt"
+# 退出程式的組合鍵；留空 = 停用
+quit = "Ctrl+Alt+Q"
+
+[ui]
+# true = 顯示波紋與文字預覽（錄音時按 Esc 可糾錯，預設）
+# false = 純後台，無任何視窗，辨識完成立即上屏
+enabled = true
+
+[opencc]
+# true = 輸出香港繁體；false = 保留模型原始簡體（預設）
+enabled = false
+# 轉換配置：s2hk（香港）/ s2t（通用繁體）/ s2tw / s2twp
+config = "s2hk"
+
+[asr]
+# CPU 執行緒數；模型太慢可調高
+n_threads = 4
+# transducer（預設，支援熱詞）/ sense_voice（較準、自帶標點）
+model_type = "transducer"

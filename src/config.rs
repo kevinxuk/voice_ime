@@ -1,4 +1,7 @@
-// src/config.rs — 配置管理（支持 Transducer / SenseVoice 双模型）
+// src/config.rs — 設定管理（支援 Transducer / SenseVoice 雙模型）
+//
+// 讀取順序：exe 同目錄的 voice_ime.toml → 目前工作目錄的 voice_ime.toml。
+// 找不到檔案（或解析失敗）時沿用預設值，並在首次啟動時寫出一份帶註解的範本。
 
 use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
@@ -19,6 +22,7 @@ pub struct AppConfig {
 
 /// 簡繁轉換（OpenCC S2HK）設定
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
 pub struct OpenccConfig {
     /// true = 輸出香港繁體；false / 未設定 = 保留模型原始簡體（預設）
     pub enabled: bool,
@@ -34,6 +38,7 @@ impl Default for OpenccConfig {
 
 /// 浮動視窗（波紋 + 文字預覽）設定
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
 pub struct UiConfig {
     /// true = 顯示波紋與文字預覽（預設）；false = 純後台靜默，無任何視窗
     pub enabled: bool,
@@ -45,23 +50,24 @@ impl Default for UiConfig {
     }
 }
 
-/// ASR 配置（支持 transducer / sense_voice 两种模型）
+/// ASR 設定（支援 transducer / sense_voice 兩種模型）
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
 pub struct AsrConfig {
     pub n_threads: i32,
     /// "transducer" | "sense_voice"
     pub model_type: String,
-    /// Transducer 模型文件（model_type = "transducer" 时使用）
+    /// Transducer 模型檔案（model_type = "transducer" 時使用）
     #[serde(default)]
     pub encoder: String,
     #[serde(default)]
     pub decoder: String,
     #[serde(default)]
     pub joiner: String,
-    /// SenseVoice 模型文件（model_type = "sense_voice" 时使用）
+    /// SenseVoice 模型檔案（model_type = "sense_voice" 時使用）
     #[serde(default)]
     pub sense_voice_model: String,
-    /// SenseVoice 专用 tokens 文件
+    /// SenseVoice 專用 tokens 檔案
     #[serde(default)]
     pub sense_voice_tokens: String,
 }
@@ -81,6 +87,7 @@ impl Default for AsrConfig {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
 pub struct AudioConfig {
     pub sample_rate: u32,
     pub channels: i32,
@@ -104,6 +111,7 @@ impl Default for AudioConfig {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
 pub struct HotkeyConfig {
     /// 按住錄音的熱鍵："RightAlt"（預設）/ "CapsLock" / "Ctrl+Alt+V" 等
     pub toggle: String,
@@ -137,16 +145,83 @@ impl Default for AppConfig {
     }
 }
 
+/// 首次啟動時寫出的設定範本（同時是 repo 裡的 voice_ime.toml）
+pub const DEFAULT_TOML: &str = r#"# voice_ime 設定檔
+#
+# 只列出最常用的參數；沒寫的項目一律沿用預設值。
+# 檔案位置：voice_ime.exe 同目錄。修改後重新啟動程式生效。
+
+[hotkey]
+# 按住說話的鍵：RightAlt（預設）/ CapsLock / Ctrl+Alt+V 等
+toggle = "RightAlt"
+# 退出程式的組合鍵；留空 = 停用
+quit = "Ctrl+Alt+Q"
+
+[ui]
+# true = 顯示波紋與文字預覽（錄音時按 Esc 可糾錯，預設）
+# false = 純後台，無任何視窗，辨識完成立即上屏
+enabled = true
+
+[opencc]
+# true = 輸出香港繁體；false = 保留模型原始簡體（預設）
+enabled = false
+# 轉換配置：s2hk（香港）/ s2t（通用繁體）/ s2tw / s2twp
+config = "s2hk"
+
+[asr]
+# CPU 執行緒數；模型太慢可調高
+n_threads = 4
+# transducer（預設，支援熱詞）/ sense_voice（較準、自帶標點）
+model_type = "transducer"
+"#;
+
 impl AppConfig {
     pub fn load(path: impl AsRef<Path>) -> anyhow::Result<Self> {
         let content = std::fs::read_to_string(path)?;
         Ok(toml::from_str(&content)?)
     }
 
+    /// voice_ime.toml 的位置：exe 同目錄優先，其次目前工作目錄
+    pub fn config_path() -> PathBuf {
+        let exe_dir = std::env::current_exe()
+            .ok()
+            .and_then(|p| p.parent().map(|p| p.to_path_buf()))
+            .unwrap_or_else(|| PathBuf::from("."));
+        let beside_exe = exe_dir.join("voice_ime.toml");
+        if beside_exe.exists() {
+            return beside_exe;
+        }
+        let cwd = PathBuf::from("voice_ime.toml");
+        if cwd.exists() {
+            return cwd;
+        }
+        beside_exe
+    }
+
     pub fn load_or_default() -> Self {
-        match Self::load("voice_ime.toml") {
-            Ok(c) => { log::info!("已加载 voice_ime.toml"); c }
-            Err(_) => Self::default(),
+        let path = Self::config_path();
+        match Self::load(&path) {
+            Ok(c) => {
+                log::info!("已載入 {}", path.display());
+                c
+            }
+            Err(e) => {
+                // 讀不到配置時沿用預設值（浮動視窗開、簡繁轉換關）
+                log::info!("未載入 {}（{}），使用預設值", path.display(), e);
+                Self::default()
+            }
+        }
+    }
+
+    /// 首次啟動：沒有 voice_ime.toml 就寫出一份帶教學註解的範本
+    pub fn ensure_default_file() {
+        let path = Self::config_path();
+        if path.exists() {
+            return;
+        }
+        match std::fs::write(&path, DEFAULT_TOML) {
+            Ok(()) => log::info!("已建立設定範本 {}", path.display()),
+            Err(e) => log::warn!("無法寫出 {}：{}", path.display(), e),
         }
     }
 
@@ -171,9 +246,9 @@ impl AppConfig {
 
     pub fn validate(&self) -> anyhow::Result<()> {
         let dir = self.model_dir();
-        if !dir.exists() { anyhow::bail!("模型目录不存在: {}", dir.display()); }
+        if !dir.exists() { anyhow::bail!("模型目錄不存在: {}", dir.display()); }
         if !self.tokens_file().exists() { anyhow::bail!("tokens.txt 不存在: {}", self.tokens_file().display()); }
-        // 检查模型文件
+        // 檢查模型檔案
         if self.is_sense_voice() {
             let m = dir.join(&self.asr.sense_voice_model);
             if !m.exists() { anyhow::bail!("SenseVoice 模型不存在: {}", m.display()); }
@@ -182,5 +257,47 @@ impl AppConfig {
             if !e.exists() { anyhow::bail!("encoder 不存在: {}", e.display()); }
         }
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn default_values_match_spec() {
+        // 讀不到配置時的預設：浮動視窗開、簡繁轉換關（輸出簡體）
+        let c = AppConfig::default();
+        assert!(c.ui.enabled);
+        assert!(!c.opencc.enabled);
+        assert_eq!(c.opencc.config, "s2hk");
+        assert_eq!(c.hotkey.toggle, "RightAlt");
+    }
+
+    #[test]
+    fn template_parses_and_uses_expected_defaults() {
+        let c: AppConfig = toml::from_str(DEFAULT_TOML).expect("設定範本必須可解析");
+        assert!(c.ui.enabled);
+        assert!(!c.opencc.enabled);
+        assert_eq!(c.asr.n_threads, 4);
+    }
+
+    #[test]
+    fn partial_sections_fall_back_to_defaults() {
+        let c: AppConfig = toml::from_str("[ui]\n\n[opencc]\nconfig = \"s2t\"\n").unwrap();
+        assert!(c.ui.enabled);
+        assert!(!c.opencc.enabled);
+        assert_eq!(c.opencc.config, "s2t");
+        assert_eq!(c.hotkey.quit, "Ctrl+Alt+Q");
+    }
+
+    #[test]
+    fn repo_config_file_matches_template() {
+        // repo 根目錄的 voice_ime.toml 必須和程式內建範本一致
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("voice_ime.toml");
+        let text = std::fs::read_to_string(root)
+            .expect("缺少 voice_ime.toml")
+            .replace("\r\n", "\n");
+        assert_eq!(text.trim_end(), DEFAULT_TOML.trim_end());
     }
 }

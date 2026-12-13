@@ -282,6 +282,7 @@ impl App {
 fn main() {
     init_logging();
 
+    config::AppConfig::ensure_default_file();
     let config = config::AppConfig::load_or_default();
     if let Err(e) = config.validate() {
         log::error!("{}", e);
