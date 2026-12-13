@@ -57,18 +57,16 @@ pub struct AsrConfig {
     pub n_threads: i32,
     /// "transducer" | "sense_voice"
     pub model_type: String,
+    // 注意：這些欄位不可加 #[serde(default)]，
+    // 欄位層級的 default 會用 String::default()（空字串）覆蓋下列 AsrConfig 的預設檔名，
+    // 導致設定檔沒寫時模型路徑變成 "models/" 而建立失敗。
     /// Transducer 模型檔案（model_type = "transducer" 時使用）
-    #[serde(default)]
     pub encoder: String,
-    #[serde(default)]
     pub decoder: String,
-    #[serde(default)]
     pub joiner: String,
     /// SenseVoice 模型檔案（model_type = "sense_voice" 時使用）
-    #[serde(default)]
     pub sense_voice_model: String,
     /// SenseVoice 專用 tokens 檔案
-    #[serde(default)]
     pub sense_voice_tokens: String,
 }
 
@@ -248,13 +246,24 @@ impl AppConfig {
         let dir = self.model_dir();
         if !dir.exists() { anyhow::bail!("模型目錄不存在: {}", dir.display()); }
         if !self.tokens_file().exists() { anyhow::bail!("tokens.txt 不存在: {}", self.tokens_file().display()); }
-        // 檢查模型檔案
+        // 檢查模型檔案（空檔名也要擋下來，否則會變成 "models/" 這種路徑）
+        let mut need: Vec<(&str, &str)> = Vec::new();
         if self.is_sense_voice() {
-            let m = dir.join(&self.asr.sense_voice_model);
-            if !m.exists() { anyhow::bail!("SenseVoice 模型不存在: {}", m.display()); }
+            need.push(("sense_voice_model", &self.asr.sense_voice_model));
+            need.push(("sense_voice_tokens", &self.asr.sense_voice_tokens));
         } else {
-            let e = dir.join(&self.asr.encoder);
-            if !e.exists() { anyhow::bail!("encoder 不存在: {}", e.display()); }
+            need.push(("encoder", &self.asr.encoder));
+            need.push(("decoder", &self.asr.decoder));
+            need.push(("joiner", &self.asr.joiner));
+        }
+        for (name, file) in need {
+            if file.trim().is_empty() {
+                anyhow::bail!("[asr] {name} 未設定（請在 voice_ime.toml 填入檔名）");
+            }
+            let p = dir.join(file);
+            if !p.exists() {
+                anyhow::bail!("[asr] {name} 不存在: {}", p.display());
+            }
         }
         Ok(())
     }
@@ -289,6 +298,19 @@ mod tests {
         assert!(!c.opencc.enabled);
         assert_eq!(c.opencc.config, "s2t");
         assert_eq!(c.hotkey.quit, "Ctrl+Alt+Q");
+    }
+
+    #[test]
+    fn partial_asr_section_keeps_model_file_defaults() {
+        // 回歸測試：設定檔只寫 model_type 時，模型檔名不可變成空字串
+        let c: AppConfig =
+            toml::from_str("[asr]\nmodel_type = \"sense_voice\"\n").unwrap();
+        assert_eq!(c.asr.n_threads, 4);
+        assert_eq!(c.asr.sense_voice_model, "sense_voice_model.int8.onnx");
+        assert_eq!(c.asr.sense_voice_tokens, "sense_voice_tokens.txt");
+        assert_eq!(c.asr.encoder, "encoder-epoch-99-avg-1.int8.onnx");
+        assert_eq!(c.asr.decoder, "decoder-epoch-99-avg-1.onnx");
+        assert_eq!(c.asr.joiner, "joiner-epoch-99-avg-1.int8.onnx");
     }
 
     #[test]
