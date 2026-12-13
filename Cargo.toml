@@ -1,4 +1,4 @@
-[package]
+﻿[package]
 name = "voice_ime"
 version = "0.5.1"
 edition = "2021"

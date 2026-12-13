@@ -11,6 +11,21 @@ pub struct AppConfig {
     pub audio: AudioConfig,
     #[serde(default)]
     pub hotkey: HotkeyConfig,
+    #[serde(default)]
+    pub ui: UiConfig,
+}
+
+/// 浮動視窗（波紋 + 文字預覽）設定
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct UiConfig {
+    /// true = 顯示波紋與文字預覽（預設）；false = 純後台靜默，無任何視窗
+    pub enabled: bool,
+}
+
+impl Default for UiConfig {
+    fn default() -> Self {
+        Self { enabled: true }
+    }
 }
 
 /// ASR 配置（支持 transducer / sense_voice 两种模型）
@@ -99,6 +114,7 @@ impl Default for AppConfig {
             asr: AsrConfig::default(),
             audio: AudioConfig::default(),
             hotkey: HotkeyConfig::default(),
+            ui: UiConfig::default(),
         }
     }
 }
