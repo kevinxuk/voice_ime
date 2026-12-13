@@ -245,7 +245,10 @@ impl AppConfig {
     pub fn validate(&self) -> anyhow::Result<()> {
         let dir = self.model_dir();
         if !dir.exists() { anyhow::bail!("模型目錄不存在: {}", dir.display()); }
-        if !self.tokens_file().exists() { anyhow::bail!("tokens.txt 不存在: {}", self.tokens_file().display()); }
+        // tokens.txt 只有 Transducer 模式才會用到
+        if !self.is_sense_voice() && !self.tokens_file().exists() {
+            anyhow::bail!("tokens.txt 不存在: {}", self.tokens_file().display());
+        }
         // 檢查模型檔案（空檔名也要擋下來，否則會變成 "models/" 這種路徑）
         let mut need: Vec<(&str, &str)> = Vec::new();
         if self.is_sense_voice() {
