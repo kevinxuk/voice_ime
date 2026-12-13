@@ -3,11 +3,11 @@
 // 兩種實現：
 // 1. 單鍵熱鍵（CapsLock / 右 Alt）：安裝 WH_KEYBOARD_LL 低級鍵盤鈎子，
 //    在鈎子回調中「吞掉」該鍵（return 1），從而抑制 CapsLock 大小寫切換和
-//    右 Alt 的菜單/AltGr 行為；鈎子所在線程自帶 GetMessage/DispatchMessage
-//    消息循環，不影響主線程。
+//    右 Alt 的選單/AltGr 行為；鈎子所在執行緒自帶 GetMessage/DispatchMessage
+//    消息循環，不影響主執行緒。
 // 2. 組合鍵（如 Ctrl+Alt+V）：GetAsyncKeyState 輪詢，不攔截按鍵。
 //
-// 另外始終有一個只讀的看門線程負責 Esc（取消錄音）與退出組合鍵。
+// 另外始終有一個只讀的看門執行緒負責 Esc（取消錄音）與退出組合鍵。
 
 use std::sync::atomic::{AtomicBool, AtomicI32, Ordering};
 use std::sync::OnceLock;
@@ -24,7 +24,7 @@ pub enum HotkeyEvent {
     KeyUp,
     /// Esc → 取消當前錄音
     EscPressed,
-    /// 退出組合鍵 → 結束程序
+    /// 退出組合鍵 → 結束程式
     Quit,
 }
 
@@ -65,7 +65,7 @@ impl HotkeySpec {
     }
 }
 
-/// 解析熱鍵字符串為（修飾鍵列表, 主鍵虛擬鍵碼）
+/// 解析熱鍵字串為（修飾鍵列表, 主鍵虛擬鍵碼）
 /// "Ctrl+Alt+V" → (vec![VK_CONTROL, VK_MENU], VK_V)
 fn parse_hotkey(s: &str) -> Result<(Vec<i32>, i32), String> {
     let mut modifiers: Vec<i32> = Vec::new();
@@ -121,7 +121,7 @@ fn parse_vk(s: &str) -> Result<i32, String> {
     }
 }
 
-/// 啓動熱鍵監聽（按住/鬆開）
+/// 啟動熱鍵監聽（按住/鬆開）
 pub fn spawn_hotkey_thread(
     toggle: &str,
     quit_hotkey: &str,
@@ -169,7 +169,7 @@ fn spawn_poll_thread(spec: HotkeySpec, tx: Sender<HotkeyEvent>) {
             }
             was_pressed = pressed;
 
-            // Esc 只在組合鍵模式下輪詢（鈎子模式由鈎子線程處理）
+            // Esc 只在組合鍵模式下輪詢（鈎子模式由鈎子執行緒處理）
             let esc = key_down(VK_ESCAPE);
             if esc && !was_esc {
                 let _ = tx.send(HotkeyEvent::EscPressed);
@@ -210,7 +210,7 @@ fn key_down(_vk: i32) -> bool {
 //  WH_KEYBOARD_LL 低級鍵盤鈎子（CapsLock / 右 Alt）
 // ═══════════════════════════════════════════
 
-/// 鈎子線程 → 主線程的事件通道
+/// 鈎子執行緒 → 主執行緒的事件通道
 static HOOK_TX: OnceLock<Sender<HotkeyEvent>> = OnceLock::new();
 /// 要攔截的虛擬鍵碼
 static HOOK_VK: AtomicI32 = AtomicI32::new(0);
@@ -260,7 +260,7 @@ unsafe extern "system" fn hook_proc(code: i32, wparam: usize, lparam: isize) -> 
             }
         }
         HOOK_SUPPRESSED.store(true, Ordering::SeqCst);
-        return 1; // 吞掉：CapsLock 不切換大小寫，右 Alt 不激活菜單
+        return 1; // 吞掉：CapsLock 不切換大小寫，右 Alt 不激活選單
     }
 
     if is_up {
@@ -313,7 +313,7 @@ fn spawn_hook_thread(vk: i32, tx: Sender<HotkeyEvent>) -> Result<(), String> {
         log::info!("低級鍵盤鈎子已安裝: VK=0x{:02X}", vk);
         let _ = init_tx.send(Ok(()));
 
-        // 低級鈎子要求安裝線程持續抽消息
+        // 低級鈎子要求安裝執行緒持續抽消息
         let mut msg: MSG = std::mem::zeroed();
         while GetMessageW(&mut msg, 0, 0, 0) > 0 {
             TranslateMessage(&msg);
@@ -331,7 +331,7 @@ fn spawn_hook_thread(vk: i32, tx: Sender<HotkeyEvent>) -> Result<(), String> {
 
 #[cfg(not(target_os = "windows"))]
 fn spawn_hook_thread(_vk: i32, _tx: Sender<HotkeyEvent>) -> Result<(), String> {
-    Err("當前平台不支持鍵盤鈎子".to_string())
+    Err("當前平台不支援鍵盤鈎子".to_string())
 }
 
 #[cfg(test)]

@@ -1,4 +1,4 @@
-// src/audio.rs — cpal 音频采集
+// src/audio.rs — cpal 音訊採集
 
 use std::sync::{Arc, Mutex};
 
@@ -7,12 +7,12 @@ use log::error;
 
 use crate::config::AudioConfig;
 
-/// 音频数据回调
+/// 音訊數據回調
 pub trait AudioCallback: Send + 'static {
     fn on_audio_data(&mut self, samples: &[f32], sample_rate: u32);
 }
 
-/// 音频采集器
+/// 音訊採集器
 pub struct AudioCapture {
     config: AudioConfig,
 }
@@ -21,13 +21,13 @@ impl AudioCapture {
     pub fn new(config: AudioConfig) -> Self {
         let host = cpal::default_host();
         match host.default_input_device() {
-            Some(ref dev) => log::info!("🎤 音频设备: {}", dev.name().unwrap_or_default()),
-            None => log::warn!("⚠ 未找到音频输入设备"),
+            Some(ref dev) => log::info!("🎤 音訊設備: {}", dev.name().unwrap_or_default()),
+            None => log::warn!("⚠ 未找到音訊輸入設備"),
         }
         Self { config }
     }
 
-    /// 开始采集音频，回调在音频线程中调用
+    /// 開始採集音訊，回調在音訊執行緒中調用
     pub fn start<C>(&self, callback: C) -> anyhow::Result<()>
     where
         C: AudioCallback + 'static,
@@ -35,9 +35,9 @@ impl AudioCapture {
         let host = cpal::default_host();
         let device = host
             .default_input_device()
-            .ok_or_else(|| anyhow::anyhow!("无默认音频输入设备"))?;
+            .ok_or_else(|| anyhow::anyhow!("無預設音訊輸入設備"))?;
 
-        // 使用设备默认配置（避免 "not supported" 错误）
+        // 使用設備預設配置（避免 "not supported" 錯誤）
         let default_fmt = device.default_input_config()?;
         let device_sample_rate = default_fmt.sample_rate().0;
         let device_channels = default_fmt.channels();
@@ -49,10 +49,10 @@ impl AudioCapture {
         };
 
         let target_sample_rate = self.config.sample_rate; // 16000
-        let err_fn = |err: cpal::StreamError| error!("音频流错误: {}", err);
+        let err_fn = |err: cpal::StreamError| error!("音訊流錯誤: {}", err);
         let callback = Arc::new(Mutex::new(callback));
 
-        log::info!("设备格式: {}Hz {}ch {:?} → 目标 {}Hz",
+        log::info!("設備格式: {}Hz {}ch {:?} → 目標 {}Hz",
             device_sample_rate, device_channels, default_fmt.sample_format(), target_sample_rate);
 
         let stream = match default_fmt.sample_format() {
@@ -62,11 +62,11 @@ impl AudioCapture {
             cpal::SampleFormat::I16 => Self::build_i16(
                 &device, &stream_config, target_sample_rate, device_sample_rate, device_channels, callback, err_fn,
             )?,
-            _ => anyhow::bail!("不支持的采样格式: {:?}", default_fmt.sample_format()),
+            _ => anyhow::bail!("不支援的採樣格式: {:?}", default_fmt.sample_format()),
         };
 
         stream.play()?;
-        log::info!("▶ 音频采集已启动");
+        log::info!("▶ 音訊採集已啟動");
         std::mem::forget(stream);
         Ok(())
     }
@@ -83,9 +83,9 @@ impl AudioCapture {
         device.build_input_stream(
             config,
             move |data: &[f32], _: &cpal::InputCallbackInfo| {
-                // 1. 混合到单声道
+                // 1. 混合到單聲道
                 let mono = to_mono(data, device_channels as usize);
-                // 2. 重采样到目标采样率
+                // 2. 重採樣到目標採樣率
                 let resampled = resample(&mono, device_rate, target_rate);
                 callback.lock().unwrap().on_audio_data(&resampled, target_rate);
             },
@@ -117,7 +117,7 @@ impl AudioCapture {
     }
 }
 
-/// 多声道 → 单声道（取平均）
+/// 多聲道 → 單聲道（取平均）
 fn to_mono(data: &[f32], channels: usize) -> Vec<f32> {
     if channels <= 1 {
         return data.to_vec();
@@ -127,7 +127,7 @@ fn to_mono(data: &[f32], channels: usize) -> Vec<f32> {
         .collect()
 }
 
-/// 简单线性重采样（低通滤波+抽样）
+/// 簡單線性重採樣（低通濾波+抽樣）
 fn resample(data: &[f32], from_rate: u32, to_rate: u32) -> Vec<f32> {
     if from_rate == to_rate {
         return data.to_vec();
@@ -151,7 +151,7 @@ fn resample(data: &[f32], from_rate: u32, to_rate: u32) -> Vec<f32> {
     out
 }
 
-/// 计算音频 RMS 能量（从 vad.rs 迁移过来）
+/// 計算音訊 RMS 能量（從 vad.rs 遷移過來）
 pub fn compute_energy(samples: &[f32]) -> f32 {
     if samples.is_empty() { return 0.0; }
     let sq: f32 = samples.iter().map(|s| s * s).sum();

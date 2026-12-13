@@ -1,14 +1,14 @@
-// src/correct.rs — 统一纠错引擎 + 自学习
+// src/correct.rs — 統一糾錯引擎 + 自學習
 //
-// 纠错流水线:
-// 1. corrections.txt + auto_corrections.txt 精确替换
-// 2. Bigram + 同音字纠错（统计方法）
+// 糾錯流水線:
+// 1. corrections.txt + auto_corrections.txt 精確替換
+// 2. Bigram + 同音字糾錯（統計方法）
 //
-// 自学习:
-// - learn_from_correction(original, corrected) 对比差异
-// - 自动追加 auto_corrections.txt
-// - 调整 bigram 频率
-// - 追加热词
+// 自學習:
+// - learn_from_correction(original, corrected) 對比差異
+// - 自動追加 auto_corrections.txt
+// - 調整 bigram 頻率
+// - 追加熱詞
 
 use std::collections::HashMap;
 use std::io::Write;
@@ -26,7 +26,7 @@ pub struct CorrectionEngine {
 impl CorrectionEngine {
     pub fn new(model_dir: &Path) -> Self {
         let mut corrections = load_corrections(&model_dir.join("corrections.txt"));
-        // 合并自动学习的纠正
+        // 合併自動學習的糾正
         let auto = load_corrections(&model_dir.join("auto_corrections.txt"));
         let auto_count = auto.len();
         corrections.extend(auto);
@@ -35,20 +35,20 @@ impl CorrectionEngine {
         let bigram = BigramTable::load(&model_dir.join("bigram.bin"));
 
         log::info!(
-            "纠错引擎: corrections {} 条 (自动 {}) | homophones {} 组 | bigram {} 条",
+            "糾錯引擎: corrections {} 條 (自動 {}) | homophones {} 組 | bigram {} 條",
             corrections.len(), auto_count, homophones.len(), bigram.len()
         );
 
         Self { corrections, homophones, bigram, model_dir: model_dir.to_path_buf() }
     }
 
-    /// 对整句做纠错（先 bigram 统计猜测，再 corrections 精确覆盖）
+    /// 對整句做糾錯（先 bigram 統計猜測，再 corrections 精確覆蓋）
     pub fn correct(&self, text: &str) -> String {
         let text = self.bigram_correct(text);
         self.apply_corrections(&text)
     }
 
-    /// 记录用户输出（更新 bigram）
+    /// 記錄用戶輸出（更新 bigram）
     pub fn record(&mut self, text: &str) {
         self.bigram.record_text(text);
     }
@@ -57,9 +57,9 @@ impl CorrectionEngine {
         self.bigram.save();
     }
 
-    // ═══ 自学习 ═══
+    // ═══ 自學習 ═══
 
-    /// 从用户纠正中学习
+    /// 從用戶糾正中學習
     pub fn learn_from_correction(&mut self, original: &str, corrected: &str) {
         let diffs = find_diffs(original, corrected);
         if diffs.is_empty() { return; }
@@ -68,31 +68,31 @@ impl CorrectionEngine {
         let corr_chars: Vec<char> = corrected.chars().collect();
 
         for (wrong, right) in &diffs {
-            // 1. 精确映射
+            // 1. 精確映射
             self.append_auto_correction(wrong, right);
             self.corrections.insert(wrong.clone(), right.clone());
-            log::info!("📚 学习: {} → {}", wrong, right);
+            log::info!("📚 學習: {} → {}", wrong, right);
 
-            // 2. 上下文窗口映射（前后各 1 字）
+            // 2. 上下文窗口映射（前後各 1 字）
             if let Some((ctx_w, ctx_r)) = extract_context(&orig_chars, &corr_chars, wrong, right) {
                 if ctx_w != *wrong {
                     self.append_auto_correction(&ctx_w, &ctx_r);
                     self.corrections.insert(ctx_w.clone(), ctx_r.clone());
-                    log::info!("📚 学习(上下文): {} → {}", ctx_w, ctx_r);
+                    log::info!("📚 學習(上下文): {} → {}", ctx_w, ctx_r);
                 }
 
-                // 3. 同音泛化（基于上下文窗口）
+                // 3. 同音泛化（基於上下文窗口）
                 let variants = self.generate_homophone_variants(&ctx_w, &ctx_r, wrong, right);
                 for (vw, vr) in &variants {
                     self.append_auto_correction(vw, vr);
                     self.corrections.insert(vw.clone(), vr.clone());
                 }
                 if !variants.is_empty() {
-                    log::info!("📚 同音泛化: {} 条", variants.len());
+                    log::info!("📚 同音泛化: {} 條", variants.len());
                 }
             }
 
-            // 4. bigram 频率调整 + 热词
+            // 4. bigram 頻率調整 + 熱詞
             self.bigram.adjust_text(wrong, -10);
             self.bigram.adjust_text(right, 10);
             self.append_hotword(right);
@@ -111,7 +111,7 @@ impl CorrectionEngine {
     fn append_hotword(&self, word: &str) {
         let path = self.model_dir.join("hotwords.txt");
         let content = std::fs::read_to_string(&path).unwrap_or_default();
-        // 检查是否已存在（忽略权重后缀）
+        // 檢查是否已存在（忽略權重後綴）
         let exists = content.lines().any(|line| {
             let w = line.split_whitespace().next().unwrap_or("");
             w == word
@@ -119,12 +119,12 @@ impl CorrectionEngine {
         if !exists {
             if let Ok(mut f) = std::fs::OpenOptions::new().append(true).open(&path) {
                 let _ = writeln!(f, "{} 5.0", word);
-                log::info!("📝 热词追加: {}", word);
+                log::info!("📝 熱詞追加: {}", word);
             }
         }
     }
 
-    /// 基于上下文窗口生成同音字变体
+    /// 基於上下文窗口生成同音字變體
     /// ctx_wrong="就相看", ctx_right="就想看", wrong="相", right="想"
     /// → [("就象看","就想看"), ("就像看","就想看"), ("就向看","就想看")]
     fn generate_homophone_variants(
@@ -140,7 +140,7 @@ impl CorrectionEngine {
             if let Some(homos) = self.homophones.get(&wc) {
                 for &alt in homos {
                     if alt == wc { continue; }
-                    // 构造变体：把 ctx_wrong 中对应位置的字替换为同音字
+                    // 構造變體：把 ctx_wrong 中對應位置的字替換為同音字
                     let alt_ctx = ctx_wrong.replace(wc, &alt.to_string());
                     if alt_ctx != *ctx_wrong && alt_ctx != *ctx_right {
                         variants.push((alt_ctx, ctx_right.to_string()));
@@ -152,18 +152,18 @@ impl CorrectionEngine {
         variants
     }
 
-    // ═══ 内部纠错 ═══
+    // ═══ 內部糾錯 ═══
 
     fn apply_corrections(&self, text: &str) -> String {
         let mut result = text.to_string();
         for (wrong, right) in &self.corrections {
             if result.contains(wrong.as_str()) {
-                log::debug!("纠错命中: '{}' → '{}'", wrong, right);
+                log::debug!("糾錯命中: '{}' → '{}'", wrong, right);
                 result = result.replace(wrong.as_str(), right.as_str());
             }
         }
         if result != text {
-            log::info!("📝 纠错: {} → {}", text, result);
+            log::info!("📝 糾錯: {} → {}", text, result);
         }
         result
     }
@@ -181,7 +181,7 @@ impl CorrectionEngine {
             let current_freq = self.bigram.freq(c1, c2);
             if current_freq > 500 { continue; }
 
-            // 尝试替换 c2
+            // 嘗試替換 c2
             if let Some(candidates) = self.homophones.get(&c2) {
                 let mut best = (c2, current_freq);
                 for &alt in candidates {
@@ -192,7 +192,7 @@ impl CorrectionEngine {
                 if best.0 != c2 { result[i + 1] = best.0; }
             }
 
-            // 尝试替换 c1
+            // 嘗試替換 c1
             if result[i + 1] == c2 {
                 if let Some(candidates) = self.homophones.get(&c1) {
                     let mut best = (c1, self.bigram.freq(c1, c2));
@@ -209,8 +209,8 @@ impl CorrectionEngine {
     }
 }
 
-/// 对比两个字符串，找出被替换的片段
-/// 提取差异位置的上下文（前后各 1 字）
+/// 對比兩個字串，找出被替換的片段
+/// 提取差異位置的上下文（前後各 1 字）
 /// orig="我就相看看", diff "相"→"想" → ("就相看", "就想看")
 fn extract_context(
     orig_chars: &[char],
@@ -232,17 +232,17 @@ fn extract_context(
     }
     let start = pos?;
 
-    // 上下文窗口：前 1 字 + wrong + 后 1 字
+    // 上下文窗口：前 1 字 + wrong + 後 1 字
     let ctx_start = if start > 0 { start - 1 } else { start };
     let ctx_end = (start + wlen + 1).min(orig_chars.len());
 
     let ctx_wrong: String = orig_chars[ctx_start..ctx_end].iter().collect();
 
-    // 对应的正确上下文
+    // 對應的正確上下文
     let right_chars: Vec<char> = right.chars().collect();
     let rlen = right_chars.len();
 
-    // 在 corr 中找对应位置
+    // 在 corr 中找對應位置
     let corr_start = if start > 0 { start - 1 } else { start };
     let corr_end = (start + rlen + 1).min(corr_chars.len());
     if corr_end > corr_chars.len() { return None; }
@@ -361,16 +361,16 @@ mod tests {
 
     #[test]
     fn test_find_diffs_single() {
-        let diffs = find_diffs("我想看看边城的效果", "我想看看编程的效果");
+        let diffs = find_diffs("我想看看邊城的效果", "我想看看編程的效果");
         assert_eq!(diffs.len(), 1);
-        assert_eq!(diffs[0], ("边城".to_string(), "编程".to_string()));
+        assert_eq!(diffs[0], ("邊城".to_string(), "編程".to_string()));
     }
 
     #[test]
     fn test_find_diffs_multiple() {
-        let diffs = find_diffs("他的工做很好我门", "他的工作很好我们");
+        let diffs = find_diffs("他的工做很好我門", "他的工作很好我們");
         assert!(diffs.iter().any(|(w, _)| w == "做"));
-        assert!(diffs.iter().any(|(w, _)| w == "门"));
+        assert!(diffs.iter().any(|(w, _)| w == "門"));
     }
 
     #[test]

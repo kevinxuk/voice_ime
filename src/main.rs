@@ -34,7 +34,7 @@ use crate::commands::{Action, MatchResult};
 
 /// 預覽停留時間（毫秒），期間按 Esc 可糾錯
 const PREVIEW_MS: u64 = 1500;
-/// 鬆開熱鍵後等待音頻回調收尾的時間
+/// 鬆開熱鍵後等待音訊回調收尾的時間
 const DRAIN_MS: u64 = 100;
 /// 主循環間隔
 const LOOP_MS: u64 = 15;
@@ -138,7 +138,7 @@ impl App {
                 }
             }
 
-            // 錄音中：餵音頻 +（可選）即時預覽
+            // 錄音中：餵音訊 +（可選）即時預覽
             if let AppState::Recording { ref mut handle, .. } = state {
                 while let Ok(samples) = self.audio_rx.try_recv() {
                     if !samples.is_empty() {
@@ -166,7 +166,7 @@ impl App {
                 }
             }
 
-            // 閒置：丟棄音頻
+            // 閒置：丟棄音訊
             if matches!(state, AppState::Idle) {
                 while self.audio_rx.try_recv().is_ok() {}
                 if let Some(ui) = &self.ui {
@@ -342,7 +342,7 @@ fn main() {
     drop(hk_tx);
     set_progress(&ui, 90);
 
-    // 音頻採集
+    // 音訊採集
     let (audio_tx, audio_rx) = mpsc::channel::<Vec<f32>>();
     let acfg = config.audio.clone();
     let a_quit = quit.clone();
@@ -366,7 +366,7 @@ fn main() {
         }
         let cap = audio::AudioCapture::new(acfg);
         if let Err(e) = cap.start(Cb { tx: audio_tx, quit: a_quit, energy: a_energy }) {
-            log::error!("音頻初始化失敗: {}", e);
+            log::error!("音訊初始化失敗: {}", e);
         }
         loop { thread::sleep(Duration::from_secs(3600)); }
     });

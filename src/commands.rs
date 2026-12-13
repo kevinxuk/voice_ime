@@ -1,10 +1,10 @@
-// src/commands.rs — 语音命令引擎
+// src/commands.rs — 語音命令引擎
 //
-// action 类型:
-// - launch   : 启动程序
-// - open_url : 打开网址
-// - hotkey   : 模拟快捷键 ("Ctrl+C" 或 "Ctrl+S,Enter")
-// - text     : 输入文本
+// action 類型:
+// - launch   : 啟動程式
+// - open_url : 打開網址
+// - hotkey   : 模擬快捷鍵 ("Ctrl+C" 或 "Ctrl+S,Enter")
+// - text     : 輸入文本
 
 use std::path::Path;
 use std::process::Command as ProcCommand;
@@ -53,11 +53,11 @@ impl CommandEngine {
         }
         let content = match std::fs::read_to_string(path) {
             Ok(c) => c,
-            Err(e) => { log::warn!("读取 commands.toml 失败: {}", e); return Self { commands: Vec::new() }; }
+            Err(e) => { log::warn!("讀取 commands.toml 失敗: {}", e); return Self { commands: Vec::new() }; }
         };
         let file: CommandsFile = match toml::from_str(&content) {
             Ok(f) => f,
-            Err(e) => { log::warn!("解析 commands.toml 失败: {}", e); return Self { commands: Vec::new() }; }
+            Err(e) => { log::warn!("解析 commands.toml 失敗: {}", e); return Self { commands: Vec::new() }; }
         };
 
         let mut commands = Vec::new();
@@ -66,11 +66,11 @@ impl CommandEngine {
                 commands.push(Command { triggers: entry.triggers, action });
             }
         }
-        log::info!("语音命令: {} 条", commands.len());
+        log::info!("語音命令: {} 條", commands.len());
         Self { commands }
     }
 
-    /// 严格匹配（完全相等或去标点后相等）
+    /// 嚴格匹配（完全相等或去標點後相等）
     pub fn match_text(&self, text: &str) -> MatchResult {
         let t1 = text.trim();
         if t1.is_empty() { return MatchResult::NoMatch; }
@@ -99,7 +99,7 @@ fn parse_action(action: &str, target: &str) -> Option<Action> {
                 .collect();
             if steps.is_empty() { None } else { Some(Action::Hotkey(steps)) }
         }
-        _ => { log::warn!("未知动作: {}", action); None }
+        _ => { log::warn!("未知動作: {}", action); None }
     }
 }
 
@@ -116,11 +116,11 @@ pub fn strip_punct(s: &str) -> String {
 }
 
 pub fn exec_launch(target: &str) -> Result<(), String> {
-    ProcCommand::new(target).spawn().map(|_| ()).map_err(|e| format!("启动失败 {}: {}", target, e))
+    ProcCommand::new(target).spawn().map(|_| ()).map_err(|e| format!("啟動失敗 {}: {}", target, e))
 }
 
 pub fn exec_open_url(url: &str) -> Result<(), String> {
-    ProcCommand::new("cmd").args(["/c", "start", "", url]).spawn().map(|_| ()).map_err(|e| format!("URL 失败: {}", e))
+    ProcCommand::new("cmd").args(["/c", "start", "", url]).spawn().map(|_| ()).map_err(|e| format!("URL 失敗: {}", e))
 }
 
 pub fn exec_hotkey(steps: &[Vec<String>]) -> Result<(), String> {
@@ -133,7 +133,7 @@ pub fn exec_hotkey(steps: &[Vec<String>]) -> Result<(), String> {
             match parse_key(key_str) {
                 Some(k) if is_modifier(key_str) => modifiers.push(k),
                 Some(k) => main_key = Some(k),
-                None => return Err(format!("未知按键: {}", key_str)),
+                None => return Err(format!("未知按鍵: {}", key_str)),
             }
         }
         for m in &modifiers { let _ = enigo.key(*m, Direction::Press); }
@@ -186,8 +186,8 @@ mod tests {
 
     #[test]
     fn test_strip_punct() {
-        assert_eq!(strip_punct("打开记事本。"), "打开记事本");
-        assert_eq!(strip_punct("复制！"), "复制");
+        assert_eq!(strip_punct("打開記事本。"), "打開記事本");
+        assert_eq!(strip_punct("複製！"), "複製");
         assert_eq!(strip_punct("hello, world"), "helloworld");
     }
 }

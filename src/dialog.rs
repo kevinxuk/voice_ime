@@ -11,7 +11,7 @@ pub fn show_correction_dialog(prefill: &str) -> Option<String> {
 
     use std::sync::{Arc, Mutex};
 
-    // 用静态变量存储 edit 控件句柄和结果（WndProc 需要访问）
+    // 用靜態變數儲存 edit 控制項控制代碼和結果（WndProc 需要存取）
     static mut HEDIT: isize = 0;
     static mut DLG_RESULT: i32 = 0; // 0=pending, 1=ok, 2=cancel
 
@@ -25,12 +25,12 @@ pub fn show_correction_dialog(prefill: &str) -> Option<String> {
                 let id = (wparam & 0xFFFF) as i32;
                 let notify = ((wparam >> 16) & 0xFFFF) as i32;
                 // BN_CLICKED = 0
-                if id == 1 && notify == 0 { // 确认按钮
+                if id == 1 && notify == 0 { // 確認按鈕
                     DLG_RESULT = 1;
                     PostQuitMessage(0);
                     return 0;
                 }
-                if id == 2 && notify == 0 { // 取消按钮
+                if id == 2 && notify == 0 { // 取消按鈕
                     DLG_RESULT = 2;
                     PostQuitMessage(0);
                     return 0;
@@ -89,7 +89,7 @@ pub fn show_correction_dialog(prefill: &str) -> Option<String> {
             let x = (screen_w - dlg_w) / 2;
             let y = 60;
 
-            let title: Vec<u16> = "纠正识别结果 (Enter=确认, Esc=取消)\0".encode_utf16().collect();
+            let title: Vec<u16> = "糾正識別結果 (Enter=確認, Esc=取消)\0".encode_utf16().collect();
             let hwnd = CreateWindowExW(
                 WS_EX_TOOLWINDOW | WS_EX_TOPMOST,
                 class_name.as_ptr(),
@@ -100,7 +100,7 @@ pub fn show_correction_dialog(prefill: &str) -> Option<String> {
             );
             if hwnd == 0 { return; }
 
-            // Edit 控件
+            // Edit 控制項
             let edit_class: Vec<u16> = "EDIT\0".encode_utf16().collect();
             let edit_text: Vec<u16> = prefill_owned.encode_utf16().chain(Some(0)).collect();
             let hedit = CreateWindowExW(
@@ -113,8 +113,8 @@ pub fn show_correction_dialog(prefill: &str) -> Option<String> {
             );
             HEDIT = hedit;
 
-            // 字体
-            let font_name: Vec<u16> = "Microsoft YaHei\0".encode_utf16().collect();
+            // 字體
+            let font_name: Vec<u16> = "Microsoft JhengHei\0".encode_utf16().collect();
             let hfont = CreateFontW(
                 -15, 0, 0, 0, FW_NORMAL as i32, 0, 0, 0,
                 DEFAULT_CHARSET as u32, OUT_DEFAULT_PRECIS as u32,
@@ -122,12 +122,12 @@ pub fn show_correction_dialog(prefill: &str) -> Option<String> {
                 DEFAULT_PITCH as u32, font_name.as_ptr(),
             );
             SendMessageW(hedit, WM_SETFONT, hfont as usize, 1);
-            SendMessageW(hedit, 0x00B1, 0, -1_isize); // EM_SETSEL 全选
+            SendMessageW(hedit, 0x00B1, 0, -1_isize); // EM_SETSEL 全選
             SetFocus(hedit);
 
-            // 按钮
+            // 按鈕
             let btn_class: Vec<u16> = "BUTTON\0".encode_utf16().collect();
-            let btn_ok: Vec<u16> = "确认(Enter)\0".encode_utf16().collect();
+            let btn_ok: Vec<u16> = "確認(Enter)\0".encode_utf16().collect();
             let btn_cancel: Vec<u16> = "取消(Esc)\0".encode_utf16().collect();
 
             let btn_ok_h = CreateWindowExW(
@@ -142,21 +142,21 @@ pub fn show_correction_dialog(prefill: &str) -> Option<String> {
                 dlg_w - 110, 48, 100, 30,
                 hwnd, 2 as isize, hinstance, std::ptr::null(),
             );
-            // 按钮也设字体
+            // 按鈕也設字體
             SendMessageW(btn_ok_h, WM_SETFONT, hfont as usize, 1);
             SendMessageW(btn_cancel_h, WM_SETFONT, hfont as usize, 1);
 
-            // 消息循环
+            // 消息循環
             let mut msg: MSG = std::mem::zeroed();
             while GetMessageW(&mut msg, 0, 0, 0) > 0 {
-                // 让 Tab 键在控件间切换
+                // 讓 Tab 鍵在控制項間切換
                 if IsDialogMessageW(hwnd, &msg) == 0 {
                     TranslateMessage(&msg);
                     DispatchMessageW(&msg);
                 }
             }
 
-            // 读取结果
+            // 讀取結果
             if DLG_RESULT == 1 {
                 let mut buf = vec![0u16; 2048];
                 let len = GetWindowTextW(hedit, buf.as_mut_ptr(), buf.len() as i32);

@@ -1,6 +1,6 @@
-// src/punctuation.rs — 规则标点
+// src/punctuation.rs — 規則標點
 
-/// 给无标点文本追加句末标点
+/// 給無標點文本追加句末標點
 pub fn add_punctuation(text: &str) -> String {
     if text.is_empty() { return text.to_string(); }
 
@@ -9,22 +9,22 @@ pub fn add_punctuation(text: &str) -> String {
 
     let last = trimmed.chars().last().unwrap();
 
-    // 已有标点不重复加
+    // 已有標點不重複加
     if "。？！，、；：…".contains(last) {
         return trimmed.to_string();
     }
 
     let mut result = trimmed.to_string();
 
-    // 问句语气词
-    if "吗呢吧嘛么".contains(last) {
+    // 問句語氣詞
+    if "嗎呢吧嘛麼".contains(last) {
         result.push('？');
     }
-    // 感叹语气词
+    // 感嘆語氣詞
     else if "啊哇呀哦耶".contains(last) {
         result.push('！');
     }
-    // 默认句号
+    // 預設句號
     else {
         result.push('。');
     }
@@ -43,7 +43,7 @@ mod tests {
 
     #[test]
     fn test_question() {
-        assert_eq!(add_punctuation("你好吗"), "你好吗？");
+        assert_eq!(add_punctuation("你好嗎"), "你好嗎？");
         assert_eq!(add_punctuation("是不是呢"), "是不是呢？");
     }
 
@@ -55,7 +55,7 @@ mod tests {
     #[test]
     fn test_existing_punctuation() {
         assert_eq!(add_punctuation("你好。"), "你好。");
-        assert_eq!(add_punctuation("是吗？"), "是吗？");
+        assert_eq!(add_punctuation("是嗎？"), "是嗎？");
     }
 
     #[test]

@@ -2,8 +2,8 @@
 //
 // 使用 zhhz（OpenCC 的純 Rust 重實現，詞典在編譯期內嵌）：
 //   - 無 C++ / pkg-config / 系統 OpenCC 依賴
-//   - 無運行時詞典文件，單 exe 即可
-// 轉換配置默認 S2HK（簡體 → 香港繁體標準），可在 voice_ime.toml 修改。
+//   - 無運行時詞典檔案，單 exe 即可
+// 轉換配置預設 S2HK（簡體 → 香港繁體標準），可在 voice_ime.toml 修改。
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, OnceLock};
@@ -13,10 +13,10 @@ use zhhz::{Config, Converter};
 /// 是否啓用轉換
 static ENABLED: AtomicBool = AtomicBool::new(false);
 
-/// 全局單例：詞典只加載一次
+/// 全局單例：詞典只載入一次
 static CONVERTER: OnceLock<Mutex<Converter>> = OnceLock::new();
 
-/// 初始化全局轉換器（進程內只生效一次）
+/// 初始化全局轉換器（程式內只生效一次）
 pub fn init(enabled: bool, config_name: &str) {
     if !enabled {
         log::info!("OpenCC: 已停用（按模型原始文字輸出）");
@@ -71,7 +71,7 @@ mod tests {
 
     #[test]
     fn test_disabled_passthrough() {
-        // 僅驗證空字符串路徑
+        // 僅驗證空字串路徑
         assert_eq!(convert(""), "");
     }
 }

@@ -146,7 +146,7 @@ mod tests {
 
     #[test]
     fn test_mixed_chinese() {
-        assert_eq!(join_letter_spacing("H T M L 文件"), "HTML 文件");
+        assert_eq!(join_letter_spacing("H T M L 檔案"), "HTML 檔案");
         assert_eq!(join_letter_spacing("打開 H K 測試"), "打開 HK 測試");
         assert_eq!(join_letter_spacing("用H T M L寫"), "用HTML寫");
         assert_eq!(join_letter_spacing("寫H T M L"), "寫HTML");
