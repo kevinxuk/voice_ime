@@ -13,6 +13,11 @@ use std::process::Command;
 fn main() {
     println!("cargo:rerun-if-changed=assets/voice_ime.ico");
     println!("cargo:rerun-if-changed=build.rs");
+    println!("cargo:rerun-if-changed=voice_ime.toml");
+
+    // 建置時把設定範本複製到輸出目錄（target\\release、target\\debug），
+    // 已存在則保留使用者修改過的版本。
+    copy_sample_config();
 
     if std::env::var("CARGO_CFG_TARGET_OS").as_deref() != Ok("windows") {
         return;
@@ -143,4 +148,30 @@ fn find_rc() -> Option<PathBuf> {
         }
     }
     best.map(|(_, p)| p)
+}
+
+/// 把 repo 的 voice_ime.toml 複製到 cargo 輸出目錄（target/release 等）
+fn copy_sample_config() {
+    let Ok(out_dir) = std::env::var("OUT_DIR") else { return };
+    let out = PathBuf::from(out_dir);
+
+    // OUT_DIR = <profile>/build/<pkg>-<hash>/out → 往上找 build 的上層
+    let Some(profile_dir) = out
+        .ancestors()
+        .find(|p| p.ends_with("build"))
+        .and_then(|p| p.parent())
+    else {
+        return;
+    };
+
+    let manifest = PathBuf::from(std::env::var("CARGO_MANIFEST_DIR").unwrap());
+    let src = manifest.join("voice_ime.toml");
+    let dst = profile_dir.join("voice_ime.toml");
+
+    if dst.exists() || !src.exists() {
+        return;
+    }
+    if let Err(e) = std::fs::copy(&src, &dst) {
+        println!("cargo:warning=複製 voice_ime.toml 失敗：{e}");
+    }
 }
