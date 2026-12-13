@@ -1,4 +1,4 @@
-﻿[package]
+[package]
 name = "voice_ime"
 version = "0.5.1"
 edition = "2021"
@@ -25,6 +25,11 @@ toml = "0.7"
 anyhow = "1.0"
 log = "0.4"
 simplelog = "0.12"
+
+# 純 Rust 實現的 OpenCC（內嵌 OpenCC 詞典，無 C++ / 執行時資料依賴）
+# 說明：crates.io 的 opencc-rust 是 FFI 綁定（需要系統 OpenCC + C++ 工具鏈），
+# 無法滿足「純 Rust、零外部依賴」，因此改用 zhhz。
+zhhz = "0.8"
 
 # GUI 波纹窗口
 minifb = "0.27"

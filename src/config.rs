@@ -13,6 +13,23 @@ pub struct AppConfig {
     pub hotkey: HotkeyConfig,
     #[serde(default)]
     pub ui: UiConfig,
+    #[serde(default)]
+    pub opencc: OpenccConfig,
+}
+
+/// 簡繁轉換（OpenCC S2HK）設定
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct OpenccConfig {
+    /// true = 輸出香港繁體；false / 未設定 = 保留模型原始簡體（預設）
+    pub enabled: bool,
+    /// OpenCC 配置名：s2hk（香港繁體）/ s2t / s2tw / s2twp 等
+    pub config: String,
+}
+
+impl Default for OpenccConfig {
+    fn default() -> Self {
+        Self { enabled: false, config: "s2hk".into() }
+    }
 }
 
 /// 浮動視窗（波紋 + 文字預覽）設定
@@ -115,6 +132,7 @@ impl Default for AppConfig {
             audio: AudioConfig::default(),
             hotkey: HotkeyConfig::default(),
             ui: UiConfig::default(),
+            opencc: OpenccConfig::default(),
         }
     }
 }

@@ -10,4 +10,4 @@ pub mod settings;
 pub mod bigram;
 pub mod correct;
 pub mod punctuation;
-pub mod preview;
+pub mod preview;pub mod opencc;

@@ -13,6 +13,7 @@ mod config;
 mod correct;
 mod dialog;
 mod hotkey;
+mod opencc;
 mod output;
 mod preview;
 mod punctuation;
@@ -184,9 +185,19 @@ impl App {
             return;
         }
 
-        // 語音命令（命中則執行動作，不輸出文字）
-        if let MatchResult::Matched(action) = self.cmd_engine.match_text(&raw) {
-            log::info!("🎯 命令: {} → {:?}", raw, action);
+        // 1) OpenCC（可選）：簡 → 繁，預設關閉（保留簡體）
+        let converted = opencc::convert(&raw);
+
+        // 語音命令（轉換後文字優先，其次原始文字）
+        let matched = match self.cmd_engine.match_text(&converted) {
+            MatchResult::Matched(action) => Some(action),
+            MatchResult::NoMatch => match self.cmd_engine.match_text(&raw) {
+                MatchResult::Matched(action) => Some(action),
+                MatchResult::NoMatch => None,
+            },
+        };
+        if let Some(action) = matched {
+            log::info!("🎯 命令: {} → {:?}", converted, action);
             if let Some(ui) = &self.ui {
                 ui.flash.store(15, Ordering::Relaxed);
             }
@@ -194,7 +205,7 @@ impl App {
             return;
         }
 
-        let corrected = self.corrector.correct(&raw);
+        let corrected = self.corrector.correct(&converted);
         let final_text = if self.asr.is_sense_voice() {
             corrected // SenseVoice 自帶標點
         } else {
@@ -271,6 +282,9 @@ fn main() {
 
     let quit = Arc::new(AtomicBool::new(false));
 
+    // OpenCC 全局單例（預設關閉，輸出簡體）
+    opencc::init(config.opencc.enabled, &config.opencc.config);
+
     // 浮動視窗（[ui] enabled，預設開）
     let (mut ui, ui_handle) = match start_ui(&config, quit.clone()) {
         Some((ui, handle)) => (Some(ui), Some(handle)),
@@ -343,10 +357,11 @@ fn main() {
         ui.phase.store(1, Ordering::Relaxed);
     }
     log::info!(
-        "✅ 就緒 | 按住 {} 說話 | 模型: {} | 浮動視窗: {}",
+        "✅ 就緒 | 按住 {} 說話 | 模型: {} | 浮動視窗: {} | 簡繁轉換: {}",
         config.hotkey.toggle,
         if config.is_sense_voice() { "SenseVoice" } else { "Transducer" },
-        if config.ui.enabled { "開" } else { "關" }
+        if config.ui.enabled { "開" } else { "關" },
+        if config.opencc.enabled { config.opencc.config.as_str() } else { "關（簡體）" }
     );
 
     let mut app = App {
