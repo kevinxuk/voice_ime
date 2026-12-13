@@ -75,14 +75,6 @@ impl PreviewWindow {
         self.post_message(WM_HIDE_PREVIEW);
     }
 
-    pub fn is_visible(&self) -> bool {
-        self.visible.load(Ordering::Relaxed)
-    }
-
-    pub fn current_text(&self) -> String {
-        self.text.lock().unwrap().clone()
-    }
-
     #[cfg(target_os = "windows")]
     fn post_message(&self, msg: u32) {
         let h = self.hwnd.load(Ordering::Relaxed);
@@ -105,7 +97,6 @@ fn run_preview_thread(
     ready: Arc<AtomicBool>,
 ) {
     use windows_sys::Win32::UI::WindowsAndMessaging::*;
-    use windows_sys::Win32::Graphics::Gdi::*;
     use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
 
     unsafe {

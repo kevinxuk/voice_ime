@@ -18,6 +18,7 @@ mod output;
 mod preview;
 mod punctuation;
 mod settings;
+mod tray;
 mod ui;
 
 use std::path::PathBuf;
@@ -188,8 +189,11 @@ impl App {
         // 1) OpenCC（可選）：簡 → 繁，預設關閉（保留簡體）
         let converted = opencc::convert(&raw);
 
+        // 2) 英文縮寫空格修復："H T M L" → "HTML"
+        let normalized = converted;
+
         // 語音命令（轉換後文字優先，其次原始文字）
-        let matched = match self.cmd_engine.match_text(&converted) {
+        let matched = match self.cmd_engine.match_text(&normalized) {
             MatchResult::Matched(action) => Some(action),
             MatchResult::NoMatch => match self.cmd_engine.match_text(&raw) {
                 MatchResult::Matched(action) => Some(action),
@@ -197,7 +201,7 @@ impl App {
             },
         };
         if let Some(action) = matched {
-            log::info!("🎯 命令: {} → {:?}", converted, action);
+            log::info!("🎯 命令: {} → {:?}", normalized, action);
             if let Some(ui) = &self.ui {
                 ui.flash.store(15, Ordering::Relaxed);
             }
@@ -205,7 +209,7 @@ impl App {
             return;
         }
 
-        let corrected = self.corrector.correct(&converted);
+        let corrected = self.corrector.correct(&normalized);
         let final_text = if self.asr.is_sense_voice() {
             corrected // SenseVoice 自帶標點
         } else {
@@ -285,6 +289,15 @@ fn main() {
     // OpenCC 全局單例（預設關閉，輸出簡體）
     opencc::init(config.opencc.enabled, &config.opencc.config);
 
+    // 托盤（雙擊開設定，右鍵：開啟設定 / 退出）
+    let mut tray = match tray::spawn(quit.clone(), config.model_dir()) {
+        Ok(t) => Some(t),
+        Err(e) => {
+            log::error!("托盤初始化失敗: {}", e);
+            None
+        }
+    };
+
     // 浮動視窗（[ui] enabled，預設開）
     let (mut ui, ui_handle) = match start_ui(&config, quit.clone()) {
         Some((ui, handle)) => (Some(ui), Some(handle)),
@@ -298,6 +311,9 @@ fn main() {
         Err(e) => {
             log::error!("ASR 初始化失敗: {}", e);
             stop_ui(&quit, ui_handle);
+            if let Some(mut t) = tray.take() {
+                t.shutdown();
+            }
             return;
         }
     };
@@ -377,6 +393,9 @@ fn main() {
     app.run();
 
     stop_ui(&quit, ui_handle);
+    if let Some(mut t) = tray.take() {
+        t.shutdown();
+    }
 }
 
 /// 依 [ui] enabled 建立波紋視窗與預覽視窗
