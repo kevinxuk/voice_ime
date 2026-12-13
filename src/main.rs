@@ -13,6 +13,7 @@ mod config;
 mod correct;
 mod dialog;
 mod hotkey;
+mod normalize;
 mod opencc;
 mod output;
 mod preview;
@@ -190,14 +191,17 @@ impl App {
         let converted = opencc::convert(&raw);
 
         // 2) 英文縮寫空格修復："H T M L" → "HTML"
-        let normalized = converted;
+        let normalized = normalize::join_letter_spacing(&converted);
 
         // 語音命令（轉換後文字優先，其次原始文字）
         let matched = match self.cmd_engine.match_text(&normalized) {
             MatchResult::Matched(action) => Some(action),
-            MatchResult::NoMatch => match self.cmd_engine.match_text(&raw) {
+            MatchResult::NoMatch => match self.cmd_engine.match_text(&converted) {
                 MatchResult::Matched(action) => Some(action),
-                MatchResult::NoMatch => None,
+                MatchResult::NoMatch => match self.cmd_engine.match_text(&raw) {
+                    MatchResult::Matched(action) => Some(action),
+                    MatchResult::NoMatch => None,
+                },
             },
         };
         if let Some(action) = matched {
