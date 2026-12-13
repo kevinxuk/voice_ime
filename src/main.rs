@@ -13,6 +13,7 @@ mod config;
 mod correct;
 mod dialog;
 mod hotkey;
+mod hotwords;
 mod normalize;
 mod opencc;
 mod output;
@@ -60,6 +61,7 @@ struct Ui {
 struct App {
     asr: asr::AsrEngine,
     corrector: correct::CorrectionEngine,
+    hotwords: hotwords::HotwordCorrector,
     cmd_engine: commands::CommandEngine,
     keyboard: output::KeyboardOutput,
     ui: Option<Ui>,
@@ -187,20 +189,29 @@ impl App {
             return;
         }
 
+        // 0) 熱詞後處理：同音糾正（SenseVoice 沒有解碼期熱詞，靠這層補）
+        let hot = self.hotwords.correct(&raw);
+        if hot != raw {
+            log::info!("🔥 熱詞糾正: {} → {}", raw, hot);
+        }
+
         // 1) OpenCC（可選）：簡 → 繁，預設關閉（保留簡體）
-        let converted = opencc::convert(&raw);
+        let converted = opencc::convert(&hot);
 
         // 2) 英文縮寫空格修復："H T M L" → "HTML"
         let normalized = normalize::join_letter_spacing(&converted);
 
-        // 語音命令（轉換後文字優先，其次原始文字）
+        // 語音命令（轉換後文字優先，其次熱詞糾正後／原始文字）
         let matched = match self.cmd_engine.match_text(&normalized) {
             MatchResult::Matched(action) => Some(action),
             MatchResult::NoMatch => match self.cmd_engine.match_text(&converted) {
                 MatchResult::Matched(action) => Some(action),
-                MatchResult::NoMatch => match self.cmd_engine.match_text(&raw) {
+                MatchResult::NoMatch => match self.cmd_engine.match_text(&hot) {
                     MatchResult::Matched(action) => Some(action),
-                    MatchResult::NoMatch => None,
+                    MatchResult::NoMatch => match self.cmd_engine.match_text(&raw) {
+                        MatchResult::Matched(action) => Some(action),
+                        MatchResult::NoMatch => None,
+                    },
                 },
             },
         };
@@ -326,6 +337,7 @@ fn main() {
 
     // 糾錯 + 命令 + 鍵盤輸出
     let corrector = correct::CorrectionEngine::new(&config.model_dir());
+    let hotwords = hotwords::HotwordCorrector::load(&config.hotwords_file(), true, 2);
     let cmd_engine = commands::CommandEngine::load(&config.commands_file());
     let keyboard = output::KeyboardOutput::new();
     set_progress(&ui, 85);
@@ -377,17 +389,20 @@ fn main() {
     if let Some(ui) = &ui {
         ui.phase.store(1, Ordering::Relaxed);
     }
+    let app_hotwords_enabled = hotwords.is_enabled();
     log::info!(
-        "✅ 就緒 | 按住 {} 說話 | 模型: {} | 浮動視窗: {} | 簡繁轉換: {}",
+        "✅ 就緒 | 按住 {} 說話 | 模型: {} | 浮動視窗: {} | 簡繁轉換: {} | 熱詞後處理: {}",
         config.hotkey.toggle,
         if config.is_sense_voice() { "SenseVoice" } else { "Transducer" },
         if config.ui.enabled { "開" } else { "關" },
-        if config.opencc.enabled { config.opencc.config.as_str() } else { "關（簡體）" }
+        if config.opencc.enabled { config.opencc.config.as_str() } else { "關（簡體）" },
+        if app_hotwords_enabled { "開" } else { "關" }
     );
 
     let mut app = App {
         asr,
         corrector,
+        hotwords,
         cmd_engine,
         keyboard,
         ui: ui.take(),

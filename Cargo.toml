@@ -33,6 +33,8 @@ zhhz = "0.8"
 
 # GUI 波纹窗口
 minifb = "0.27"
+# 漢字 → 無聲調拼音（純 Rust 資料表，用於熱詞同音比對）
+pinyin = { version = "0.11", default-features = false, features = ["plain"] }
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.52", features = [

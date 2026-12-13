@@ -57,6 +57,16 @@ pub fn convert(text: &str) -> String {
     }
 }
 
+/// 繁 → 簡（比對用；熱詞表可能被使用者寫成繁體，需與模型輸出的簡體對齊）
+pub fn to_simplified(text: &str) -> String {
+    static T2S: OnceLock<Mutex<Converter>> = OnceLock::new();
+    let conv = T2S.get_or_init(|| Mutex::new(Converter::new(Config::T2s)));
+    match conv.lock() {
+        Ok(c) => c.convert(text),
+        Err(poisoned) => poisoned.into_inner().convert(text),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
