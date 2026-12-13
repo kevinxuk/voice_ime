@@ -73,12 +73,23 @@ impl Default for AudioConfig {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct HotkeyConfig {
+    /// 按住錄音的熱鍵："RightAlt"（預設）/ "CapsLock" / "Ctrl+Alt+V" 等
     pub toggle: String,
+    /// 退出程式的組合鍵，留空則停用
+    #[serde(default = "default_quit_hotkey")]
+    pub quit: String,
+}
+
+fn default_quit_hotkey() -> String {
+    "Ctrl+Alt+Q".into()
 }
 
 impl Default for HotkeyConfig {
     fn default() -> Self {
-        Self { toggle: "Ctrl+Alt+V".into() }
+        Self {
+            toggle: "RightAlt".into(),
+            quit: default_quit_hotkey(),
+        }
     }
 }
 

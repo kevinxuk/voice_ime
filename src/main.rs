@@ -44,7 +44,7 @@ struct App {
     ui_open_settings: Arc<AtomicBool>,
     // 通道
     audio_rx: mpsc::Receiver<Vec<f32>>,
-    hk_rx: mpsc::Receiver<hotkey::HotkeyEvent>,
+    hk_rx: crossbeam_channel::Receiver<hotkey::HotkeyEvent>,
     // 控制
     quit: Arc<AtomicBool>,
     config: config::AppConfig,
@@ -122,6 +122,10 @@ impl App {
                         } else {
                             state = AppState::Idle;
                         }
+                    }
+                    hotkey::HotkeyEvent::Quit => {
+                        log::info!("收到退出熱鍵，程式退出");
+                        self.quit.store(true, Ordering::Relaxed);
                     }
                     hotkey::HotkeyEvent::EscPressed => {
                         // 预览状态下按 Esc → 取消输出，弹出纠错对话框
@@ -254,10 +258,15 @@ fn main() {
 
     // ═══ 5. 热键 ═══
     ui_progress.store(90, Ordering::Relaxed);
-    let (hk_tx, hk_rx) = mpsc::channel();
-    if let Err(e) = hotkey::spawn_hotkey_thread(&config.hotkey.toggle, hk_tx) {
-        hotkey::spawn_warning_dialog_async(format!("热键失败: {}\n修改 voice_ime.toml [hotkey]", e));
+    let (hk_tx, hk_rx) = crossbeam_channel::unbounded::<hotkey::HotkeyEvent>();
+    if let Err(e) = hotkey::spawn_hotkey_thread(
+        &config.hotkey.toggle,
+        &config.hotkey.quit,
+        hk_tx.clone(),
+    ) {
+        log::error!("熱鍵初始化失敗: {}", e);
     }
+    drop(hk_tx);
 
     // ═══ 6. 音频 ═══
     ui_progress.store(95, Ordering::Relaxed);
