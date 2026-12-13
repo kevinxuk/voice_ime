@@ -18,6 +18,24 @@ pub struct AppConfig {
     pub ui: UiConfig,
     #[serde(default)]
     pub opencc: OpenccConfig,
+    #[serde(default)]
+    pub hotwords: HotwordConfig,
+}
+
+/// 熱詞後處理設定（SenseVoice 等無解碼期熱詞的模型靠這層補救）
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
+pub struct HotwordConfig {
+    /// true / 未設定 = 對辨識結果做同音熱詞糾正（預設）
+    pub post_correct: bool,
+    /// 最短比對字數；2 字詞易誤改，設 3 可只糾正 3 字以上
+    pub min_chars: usize,
+}
+
+impl Default for HotwordConfig {
+    fn default() -> Self {
+        Self { post_correct: true, min_chars: 2 }
+    }
 }
 
 /// 簡繁轉換（OpenCC S2HK）設定
@@ -139,6 +157,7 @@ impl Default for AppConfig {
             hotkey: HotkeyConfig::default(),
             ui: UiConfig::default(),
             opencc: OpenccConfig::default(),
+            hotwords: HotwordConfig::default(),
         }
     }
 }
@@ -165,6 +184,13 @@ enabled = false
 enabled = false
 # 轉換配置：s2hk（香港）/ s2t（通用繁體）/ s2tw / s2twp
 config = "s2hk"
+
+[hotwords]
+# SenseVoice 沒有解碼期熱詞，改用「後處理同音糾正」把辨識結果拉回熱詞表
+# true = 啟用（預設）；false = 停用（transducer 模式本身有 BPE 熱詞）
+post_correct = true
+# 最短比對字數：2 字詞容易誤改，改成 3 就只糾正 3 字以上的熱詞
+min_chars = 2
 
 [asr]
 # CPU 執行緒數；模型太慢可調高
@@ -314,6 +340,18 @@ mod tests {
         assert_eq!(c.asr.encoder, "encoder-epoch-99-avg-1.int8.onnx");
         assert_eq!(c.asr.decoder, "decoder-epoch-99-avg-1.onnx");
         assert_eq!(c.asr.joiner, "joiner-epoch-99-avg-1.int8.onnx");
+    }
+
+    #[test]
+    fn hotwords_post_correct_defaults_on() {
+        // 未寫 [hotwords] 時預設開啟後處理，最短 2 字
+        let c: AppConfig = toml::from_str("[asr]\nmodel_type = \"sense_voice\"\n").unwrap();
+        assert!(c.hotwords.post_correct);
+        assert_eq!(c.hotwords.min_chars, 2);
+
+        let c: AppConfig = toml::from_str("[hotwords]\nmin_chars = 3\n").unwrap();
+        assert!(c.hotwords.post_correct);
+        assert_eq!(c.hotwords.min_chars, 3);
     }
 
     #[test]

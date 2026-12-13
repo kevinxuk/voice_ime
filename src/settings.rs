@@ -202,7 +202,7 @@ input[type=text],input[type=number] {{ width:100%; padding:6px 10px; background:
 
 <div id="panel-hotwords" class="panel">
 <h2>熱詞表 (hotwords.txt)</h2>
-<p class="note">每行一個詞。模型會優先識別熱詞中的內容。</p>
+<p class="note">每行一個詞，可加空格＋權重（例：編程 6.0）。transducer 模式直接用於解碼加分；SenseVoice 模式改以「同音糾正」後處理，開關在 voice_ime.toml 的 [hotwords] post_correct。</p>
 <textarea name="hotwords" rows="20">{hotwords}</textarea>
 </div>
 

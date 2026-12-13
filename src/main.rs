@@ -337,7 +337,11 @@ fn main() {
 
     // 糾錯 + 命令 + 鍵盤輸出
     let corrector = correct::CorrectionEngine::new(&config.model_dir());
-    let hotwords = hotwords::HotwordCorrector::load(&config.hotwords_file(), true, 2);
+    let hotwords = hotwords::HotwordCorrector::load(
+        &config.hotwords_file(),
+        config.hotwords.post_correct,
+        config.hotwords.min_chars,
+    );
     let cmd_engine = commands::CommandEngine::load(&config.commands_file());
     let keyboard = output::KeyboardOutput::new();
     set_progress(&ui, 85);

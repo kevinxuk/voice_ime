@@ -20,6 +20,13 @@ enabled = false
 # 轉換配置：s2hk（香港）/ s2t（通用繁體）/ s2tw / s2twp
 config = "s2hk"
 
+[hotwords]
+# SenseVoice 沒有解碼期熱詞，改用「後處理同音糾正」把辨識結果拉回熱詞表
+# true = 啟用（預設）；false = 停用（transducer 模式本身有 BPE 熱詞）
+post_correct = true
+# 最短比對字數：2 字詞容易誤改，改成 3 就只糾正 3 字以上的熱詞
+min_chars = 2
+
 [asr]
 # CPU 執行緒數；模型太慢可調高
 n_threads = 4
