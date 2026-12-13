@@ -314,7 +314,7 @@ fn main() {
     let asr = match asr::AsrEngine::new(&config) {
         Ok(e) => e,
         Err(e) => {
-            log::error!("ASR 初始化失敗: {}", e);
+            log::error!("ASR 初始化失敗: {:#}", e);
             stop_ui(&quit, ui_handle);
             if let Some(mut t) = tray.take() {
                 t.shutdown();
@@ -452,9 +452,15 @@ fn init_logging() {
     let path = exe_dir.join("voice_ime.log");
 
     if let Ok(file) = std::fs::OpenOptions::new().create(true).append(true).open(&path) {
+        // simplelog 預設用 UTC，這裡改用系統本地時區
+        let config = simplelog::ConfigBuilder::new()
+            .set_time_offset_to_local()
+            .map(|b| b.build())
+            .unwrap_or_else(|b| b.build());
+
         let _ = simplelog::WriteLogger::init(
             simplelog::LevelFilter::Info,
-            simplelog::Config::default(),
+            config,
             file,
         );
     }
