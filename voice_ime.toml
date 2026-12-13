@@ -10,9 +10,9 @@ toggle = "RightAlt"
 quit = "Ctrl+Alt+Q"
 
 [ui]
-# true = 顯示波紋與文字預覽（錄音時按 Esc 可糾錯，預設）
-# false = 純後台，無任何視窗，辨識完成立即上屏
-enabled = true
+# true = 顯示波紋與文字預覽（錄音時按 Esc 可糾錯）
+# false = 純後台，無任何視窗，辨識完成立即上屏（預設）
+enabled = false
 
 [opencc]
 # true = 輸出香港繁體；false = 保留模型原始簡體（預設）

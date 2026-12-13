@@ -40,13 +40,13 @@ impl Default for OpenccConfig {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default)]
 pub struct UiConfig {
-    /// true = 顯示波紋與文字預覽（預設）；false = 純後台靜默，無任何視窗
+    /// true = 顯示波紋與文字預覽；false / 未設定 = 純後台靜默，無任何視窗（預設）
     pub enabled: bool,
 }
 
 impl Default for UiConfig {
     fn default() -> Self {
-        Self { enabled: true }
+        Self { enabled: false }
     }
 }
 
@@ -158,9 +158,9 @@ toggle = "RightAlt"
 quit = "Ctrl+Alt+Q"
 
 [ui]
-# true = 顯示波紋與文字預覽（錄音時按 Esc 可糾錯，預設）
-# false = 純後台，無任何視窗，辨識完成立即上屏
-enabled = true
+# true = 顯示波紋與文字預覽（錄音時按 Esc 可糾錯）
+# false = 純後台，無任何視窗，辨識完成立即上屏（預設）
+enabled = false
 
 [opencc]
 # true = 輸出香港繁體；false = 保留模型原始簡體（預設）
@@ -266,9 +266,9 @@ mod tests {
 
     #[test]
     fn default_values_match_spec() {
-        // 讀不到配置時的預設：浮動視窗開、簡繁轉換關（輸出簡體）
+        // 讀不到配置時的預設：純背景（不顯示浮動視窗）、簡繁轉換關（輸出簡體）
         let c = AppConfig::default();
-        assert!(c.ui.enabled);
+        assert!(!c.ui.enabled);
         assert!(!c.opencc.enabled);
         assert_eq!(c.opencc.config, "s2hk");
         assert_eq!(c.hotkey.toggle, "RightAlt");
@@ -277,7 +277,7 @@ mod tests {
     #[test]
     fn template_parses_and_uses_expected_defaults() {
         let c: AppConfig = toml::from_str(DEFAULT_TOML).expect("設定範本必須可解析");
-        assert!(c.ui.enabled);
+        assert!(!c.ui.enabled);
         assert!(!c.opencc.enabled);
         assert_eq!(c.asr.n_threads, 4);
     }
@@ -285,7 +285,7 @@ mod tests {
     #[test]
     fn partial_sections_fall_back_to_defaults() {
         let c: AppConfig = toml::from_str("[ui]\n\n[opencc]\nconfig = \"s2t\"\n").unwrap();
-        assert!(c.ui.enabled);
+        assert!(!c.ui.enabled);
         assert!(!c.opencc.enabled);
         assert_eq!(c.opencc.config, "s2t");
         assert_eq!(c.hotkey.quit, "Ctrl+Alt+Q");

@@ -1,8 +1,8 @@
 // src/main.rs — Voice IME v0.6.0
 // 按住熱鍵錄音 → 流式解碼 → 糾錯+標點 →（可選）預覽 → 自動上屏
 //
-// [ui] enabled = true（預設）：顯示波紋與文字預覽，Esc 可糾錯
-// [ui] enabled = false      ：純後台，無任何視窗，辨識完成立即上屏
+// [ui] enabled = false（預設）：純後台，無任何視窗，辨識完成立即上屏
+// [ui] enabled = true       ：顯示波紋與文字預覽，錄音中可按 Esc 取消
 #![cfg_attr(target_os = "windows", windows_subsystem = "windows")]
 
 mod asr;
@@ -303,7 +303,7 @@ fn main() {
         }
     };
 
-    // 浮動視窗（[ui] enabled，預設開）
+    // 浮動視窗（[ui] enabled，預設關 = 純背景）
     let (mut ui, ui_handle) = match start_ui(&config, quit.clone()) {
         Some((ui, handle)) => (Some(ui), Some(handle)),
         None => (None, None),
