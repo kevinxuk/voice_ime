@@ -13,4 +13,5 @@ pub mod punctuation;
 pub mod preview;
 pub mod opencc;
 pub mod normalize;
+pub mod numbers;
 pub mod tray;

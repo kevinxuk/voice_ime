@@ -19,7 +19,34 @@ pub struct AppConfig {
     #[serde(default)]
     pub opencc: OpenccConfig,
     #[serde(default)]
+    pub numbers: NumbersConfig,
+    #[serde(default)]
     pub hotwords: HotwordConfig,
+}
+
+/// 中文數字 → 阿拉伯數字設定
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
+pub struct NumbersConfig {
+    /// true / 未設定 = 轉換成阿拉伯數字（預設開啟）
+    pub enabled: bool,
+    /// "smart"（預設）= 只轉換明確是數字的片段：
+    ///   含單位（三百五十→350）、兩位以上數字串（二零二六→2026）、
+    ///   單一數字＋量詞（兩隻→2隻）、第＋數字（第一→第1）；
+    ///   一起、十分好、百姓、萬一 等日常用語保持原樣。
+    /// "always" = 所有中文數字一律轉換（一起→1起、十分好→10分好、
+    ///   百姓→100姓、萬一→11000），適合報數、金額、地址、型號。
+    pub mode: String,
+    /// 「百分之三十」→「30%」
+    pub percent: bool,
+    /// 「三點五」→「3.5」
+    pub decimal: bool,
+}
+
+impl Default for NumbersConfig {
+    fn default() -> Self {
+        Self { enabled: true, mode: "smart".into(), percent: true, decimal: true }
+    }
 }
 
 /// 熱詞後處理設定（SenseVoice 等無解碼期熱詞的模型靠這層補救）
@@ -157,6 +184,7 @@ impl Default for AppConfig {
             hotkey: HotkeyConfig::default(),
             ui: UiConfig::default(),
             opencc: OpenccConfig::default(),
+            numbers: NumbersConfig::default(),
             hotwords: HotwordConfig::default(),
         }
     }
@@ -184,6 +212,22 @@ enabled = false
 enabled = false
 # 轉換配置：s2hk（香港）/ s2t（通用繁體）/ s2tw / s2twp
 config = "s2hk"
+
+[numbers]
+# 中文數字 → 阿拉伯數字（預設開啟）
+# 例：三百五十元 → 350元、二零二六年 → 2026年、三點五 → 3.5
+enabled = true
+# smart（預設）：只轉換「明確是數字」的片段，避免誤轉日常用語
+#   會轉：含單位（三百五十→350）、兩位以上數字串（二零二六→2026）、
+#         單一數字＋量詞（兩隻→2隻）、第＋數字（第一→第1）
+#   不轉：一起、一定要、十分好、百姓、萬一、兩三個人（保持原樣）
+# always：所有中文數字一律轉換，適合報數、金額、地址、型號
+#   一起→1起、十分好→10分好、百姓→100姓、萬一→11000、兩三個人→23個人
+mode = "smart"
+# 「百分之三十」→「30%」
+percent = true
+# 「三點五」→「3.5」；false = 保留「三點五」
+decimal = true
 
 [hotwords]
 # SenseVoice 沒有解碼期熱詞，改用「後處理同音糾正」把辨識結果拉回熱詞表
@@ -230,7 +274,7 @@ impl AppConfig {
                 c
             }
             Err(e) => {
-                // 讀不到配置時沿用預設值（浮動視窗開、簡繁轉換關）
+                // 讀不到配置時沿用預設值（浮動視窗關、簡繁轉換關、數字轉換開）
                 log::info!("未載入 {}（{}），使用預設值", path.display(), e);
                 Self::default()
             }
@@ -309,6 +353,8 @@ mod tests {
         assert!(!c.ui.enabled);
         assert!(!c.opencc.enabled);
         assert_eq!(c.opencc.config, "s2hk");
+        assert!(c.numbers.enabled);
+        assert_eq!(c.numbers.mode, "smart");
         assert_eq!(c.hotkey.toggle, "RightAlt");
     }
 
@@ -318,6 +364,9 @@ mod tests {
         assert!(!c.ui.enabled);
         assert!(!c.opencc.enabled);
         assert_eq!(c.asr.n_threads, 4);
+        assert!(c.numbers.enabled);
+        assert!(c.numbers.percent);
+        assert!(c.numbers.decimal);
     }
 
     #[test]

@@ -10,6 +10,7 @@
 - **即時上屏** — 辨識完成直接輸入到目前游標位置
 - **浮動視窗（可選）** — 錄音波紋 + 文字預覽，錄音中按 `Esc` 可取消；預設關閉（純背景）
 - **離線簡轉繁（可選）** — 內嵌 OpenCC 詞典，支援 S2HK 香港繁體
+- **數字轉阿拉伯數字** — 說「三百五十元」輸出 `350元`（預設開啟）
 - **英文縮寫修復** — `H T M L` → `HTML`、`HK PL` → `HKPL`
 - **雙模型** — Transducer（串流、支援熱詞）／ SenseVoice（較準、自帶標點）
 - **自動糾錯與自學習** — 熱詞 + 同音詞 + bigram 頻率，邊用邊學
@@ -98,12 +99,18 @@ enabled = false          # true = 浮動視窗；false = 純後台（預設）
 enabled = false          # true = 簡轉香港繁體；false = 保留簡體
 config = "s2hk"          # s2hk / s2t / s2tw / s2twp
 
+[numbers]
+enabled = true           # 中文數字 → 阿拉伯數字（預設開）
+mode = "smart"           # smart = 只轉明確數字；always = 全部轉
+percent = true           # 百分之三十 → 30%
+decimal = true           # 三點五 → 3.5
+
 [asr]
 n_threads = 4            # CPU 執行緒數
 model_type = "transducer" # transducer（熱詞）/ sense_voice（較準）
 ```
 
-**讀不到 `voice_ime.toml` 時的預設**：浮動視窗**關**（純背景）、簡繁轉換**關**（輸出簡體）。
+**讀不到 `voice_ime.toml` 時的預設**：浮動視窗**關**（純背景）、簡繁轉換**關**（輸出簡體）、數字轉換**開**（阿拉伯數字）。
 
 ### 參數速查
 
@@ -114,6 +121,10 @@ model_type = "transducer" # transducer（熱詞）/ sense_voice（較準）
 | `ui.enabled` | `false` | 是否顯示波紋與文字預覽（預設純背景） |
 | `opencc.enabled` | `false` | 是否簡轉繁 |
 | `opencc.config` | `s2hk` | OpenCC 轉換配置 |
+| `numbers.enabled` | `true` | 中文數字轉阿拉伯數字（預設開） |
+| `numbers.mode` | `smart` | `smart` 只轉明確數字；`always` 全轉 |
+| `numbers.percent` | `true` | `百分之三十` → `30%` |
+| `numbers.decimal` | `true` | `三點五` → `3.5` |
 | `asr.n_threads` | `4` | 解碼執行緒數 |
 | `asr.model_type` | `transducer` | `transducer` 或 `sense_voice` |
 
@@ -124,6 +135,23 @@ model_type = "transducer" # transducer（熱詞）/ sense_voice（較準）
 - 純 Rust 實作（`zhhz`），OpenCC 詞典在編譯期內嵌，不需要系統 OpenCC 或額外資料檔
 - 預設 `s2hk`（香港繁體標準），亦可選 `s2t`、`s2tw`、`s2twp`
 - 熱詞表以繁體保存，產生 BPE 前會自動轉回簡體，以配合模型詞表
+
+## 中文數字轉換（預設開啟）
+
+辨識結果裡的中文數字會轉成阿拉伯數字：
+
+| 說出 | 輸出 |
+|------|------|
+| 三百五十元 | `350元` |
+| 二零二六年 | `2026年` |
+| 一千零五 | `1005` |
+| 三點五 | `3.5` |
+| 百分之三十 | `30%` |
+| 兩隻 | `2隻` |
+
+`smart` 模式（預設）只轉換明確的數字：含單位（十百千萬億）、兩個字以上的數字段、
+或單一數字加量詞。所以「一起」「一定」「十分好」「百姓」保持原樣；
+要連這些都轉，把 `mode` 改成 `"always"`。
 
 ## 英文縮寫修復
 
@@ -154,6 +182,7 @@ src/
 ├── audio.rs        麥克風擷取
 ├── hotkey.rs       全域熱鍵（LL 鉤子 + 輪詢）
 ├── opencc.rs       簡繁轉換單例
+├── numbers.rs      中文數字 → 阿拉伯數字
 ├── normalize.rs    英文縮寫空格修復
 ├── correct.rs      糾錯與自學習
 ├── bigram.rs       統計語言模型

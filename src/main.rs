@@ -15,6 +15,7 @@ mod dialog;
 mod hotkey;
 mod hotwords;
 mod normalize;
+mod numbers;
 mod opencc;
 mod output;
 mod preview;
@@ -64,6 +65,7 @@ struct App {
     hotwords: hotwords::HotwordCorrector,
     cmd_engine: commands::CommandEngine,
     keyboard: output::KeyboardOutput,
+    numbers: config::NumbersConfig,
     ui: Option<Ui>,
     audio_rx: mpsc::Receiver<Vec<f32>>,
     hk_rx: crossbeam_channel::Receiver<hotkey::HotkeyEvent>,
@@ -225,10 +227,12 @@ impl App {
         }
 
         let corrected = self.corrector.correct(&normalized);
+        // 中文數字 → 阿拉伯數字（預設開啟；純阿拉伯數字原樣保留）
+        let numbered = numbers::convert(&corrected, &self.numbers);
         let final_text = if self.asr.is_sense_voice() {
-            corrected // SenseVoice 自帶標點
+            numbered // SenseVoice 自帶標點
         } else {
-            punctuation::add_punctuation(&corrected)
+            punctuation::add_punctuation(&numbered)
         };
         log::info!("🎤 {} ({}ms)", final_text, dur);
 
@@ -395,11 +399,12 @@ fn main() {
     }
     let app_hotwords_enabled = hotwords.is_enabled();
     log::info!(
-        "✅ 就緒 | 按住 {} 說話 | 模型: {} | 浮動視窗: {} | 簡繁轉換: {} | 熱詞後處理: {}",
+        "✅ 就緒 | 按住 {} 說話 | 模型: {} | 浮動視窗: {} | 簡繁轉換: {} | 數字轉換: {} | 熱詞後處理: {}",
         config.hotkey.toggle,
         if config.is_sense_voice() { "SenseVoice" } else { "Transducer" },
         if config.ui.enabled { "開" } else { "關" },
         if config.opencc.enabled { config.opencc.config.as_str() } else { "關（簡體）" },
+        if config.numbers.enabled { config.numbers.mode.as_str() } else { "關" },
         if app_hotwords_enabled { "開" } else { "關" }
     );
 
@@ -409,6 +414,7 @@ fn main() {
         hotwords,
         cmd_engine,
         keyboard,
+        numbers: config.numbers.clone(),
         ui: ui.take(),
         audio_rx,
         hk_rx,
