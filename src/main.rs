@@ -305,12 +305,14 @@ fn main() {
     }
 
     let quit = Arc::new(AtomicBool::new(false));
+    // 托盤「重新啟動」：標記後由主執行緒清理資源再啟動新進程
+    let restart = Arc::new(AtomicBool::new(false));
 
     // OpenCC 全局單例（預設關閉，輸出簡體）
     opencc::init(config.opencc.enabled, &config.opencc.config);
 
     // 托盤（雙擊開設定，右鍵：開啟設定 / 退出）
-    let mut tray = match tray::spawn(quit.clone(), config.model_dir()) {
+    let mut tray = match tray::spawn(quit.clone(), restart.clone(), config.model_dir()) {
         Ok(t) => Some(t),
         Err(e) => {
             log::error!("托盤初始化失敗: {}", e);
@@ -422,9 +424,27 @@ fn main() {
     };
     app.run();
 
+    let restart_requested = restart.load(Ordering::Relaxed);
+
     stop_ui(&quit, ui_handle);
     if let Some(mut t) = tray.take() {
         t.shutdown();
+    }
+
+    if restart_requested {
+        relaunch();
+    }
+}
+
+/// 重新啟動：清理完成後以相同路徑啟動新進程
+fn relaunch() {
+    let Ok(exe) = std::env::current_exe() else {
+        log::error!("重新啟動失敗：找不到執行檔路徑");
+        return;
+    };
+    match std::process::Command::new(&exe).spawn() {
+        Ok(_) => log::info!("🔄 重新啟動: {}", exe.display()),
+        Err(e) => log::error!("重新啟動失敗: {}", e),
     }
 }
 

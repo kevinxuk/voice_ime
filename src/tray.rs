@@ -2,7 +2,7 @@
 //
 // 圖標：程式啟動時用 GDI 即時繪製（深色底 + 外框 + 白色「字」），
 // 不依賴任何 .ico 資源檔。
-// 選單：開啟設定 / 退出；雙擊圖標亦可開啟設定。
+// 選單：開啟設定 / 重新啟動 / 退出；雙擊圖標亦可開啟設定。
 
 use std::path::PathBuf;
 use std::sync::atomic::AtomicBool;
@@ -35,7 +35,11 @@ impl Tray {
 
 /// 啟動托盤（阻塞等待視窗建立完成）
 #[cfg(target_os = "windows")]
-pub fn spawn(quit: Arc<AtomicBool>, model_dir: PathBuf) -> Result<Tray, String> {
+pub fn spawn(
+    quit: Arc<AtomicBool>,
+    restart: Arc<AtomicBool>,
+    model_dir: PathBuf,
+) -> Result<Tray, String> {
     use std::sync::atomic::AtomicIsize;
     use std::sync::mpsc;
     use std::time::Duration;
@@ -45,7 +49,7 @@ pub fn spawn(quit: Arc<AtomicBool>, model_dir: PathBuf) -> Result<Tray, String> 
     let (init_tx, init_rx) = mpsc::channel::<Result<(), String>>();
 
     let join = std::thread::spawn(move || unsafe {
-        run_tray(quit, model_dir, hwnd_out, init_tx);
+        run_tray(quit, restart, model_dir, hwnd_out, init_tx);
     });
 
     match init_rx.recv_timeout(Duration::from_secs(2)) {
@@ -58,6 +62,7 @@ pub fn spawn(quit: Arc<AtomicBool>, model_dir: PathBuf) -> Result<Tray, String> 
 #[cfg(target_os = "windows")]
 struct TrayState {
     quit: Arc<AtomicBool>,
+    restart: Arc<AtomicBool>,
     model_dir: PathBuf,
     hicon: isize,
 }
@@ -69,11 +74,14 @@ const MENU_SETTINGS: u16 = 1;
 #[cfg(target_os = "windows")]
 const MENU_QUIT: u16 = 2;
 #[cfg(target_os = "windows")]
+const MENU_RESTART: u16 = 3;
+#[cfg(target_os = "windows")]
 const TRAY_UID: u32 = 1;
 
 #[cfg(target_os = "windows")]
 unsafe fn run_tray(
     quit: Arc<AtomicBool>,
+    restart: Arc<AtomicBool>,
     model_dir: PathBuf,
     hwnd_out: Arc<std::sync::atomic::AtomicIsize>,
     init_tx: std::sync::mpsc::Sender<Result<(), String>>,
@@ -119,6 +127,7 @@ unsafe fn run_tray(
     let hicon = create_letter_icon();
     let state = Box::new(TrayState {
         quit,
+        restart,
         model_dir,
         hicon,
     });
@@ -139,7 +148,7 @@ unsafe fn run_tray(
     if ok == 0 {
         log::error!("托盤圖標加入失敗（Explorer 未就緒？）");
     } else {
-        log::info!("托盤已就緒（右鍵：設定 / 退出）");
+        log::info!("托盤已就緒（右鍵：設定 / 重新啟動 / 退出）");
     }
 
     let _ = init_tx.send(Ok(()));
@@ -208,6 +217,14 @@ unsafe extern "system" fn tray_wndproc(
                     }
                     PostMessageW(hwnd, WM_CLOSE, 0, 0);
                 }
+                MENU_RESTART => {
+                    if !state_ptr.is_null() {
+                        // 先標記重啟，再由主執行緒在清理資源後啟動新進程
+                        (*state_ptr).restart.store(true, std::sync::atomic::Ordering::Relaxed);
+                        (*state_ptr).quit.store(true, std::sync::atomic::Ordering::Relaxed);
+                    }
+                    PostMessageW(hwnd, WM_CLOSE, 0, 0);
+                }
                 _ => {}
             }
             0
@@ -240,6 +257,7 @@ unsafe fn show_menu(hwnd: isize) {
     }
 
     append_menu(hmenu, MENU_SETTINGS as usize, "開啟設定(&S)");
+    append_menu(hmenu, MENU_RESTART as usize, "重新啟動(&R)");
     AppendMenuW(hmenu, MF_SEPARATOR, 0, std::ptr::null());
     append_menu(hmenu, MENU_QUIT as usize, "退出(&Q)");
 
@@ -406,6 +424,10 @@ impl Tray {
 }
 
 #[cfg(not(target_os = "windows"))]
-pub fn spawn(_quit: Arc<AtomicBool>, _model_dir: PathBuf) -> Result<Tray, String> {
+pub fn spawn(
+    _quit: Arc<AtomicBool>,
+    _restart: Arc<AtomicBool>,
+    _model_dir: PathBuf,
+) -> Result<Tray, String> {
     Err("系統托盤僅支援 Windows".to_string())
 }
