@@ -1,6 +1,6 @@
 [package]
 name = "voice_ime"
-version = "0.5.1"
+version = "0.6.0"
 edition = "2021"
 
 [[bin]]
@@ -26,8 +26,15 @@ anyhow = "1.0"
 log = "0.4"
 simplelog = "0.12"
 
+# 純 Rust 實現的 OpenCC（內嵌 OpenCC 詞典，無 C++ / 執行時資料依賴）
+# 說明：crates.io 的 opencc-rust 是 FFI 綁定（需要系統 OpenCC + C++ 工具鏈），
+# 無法滿足「純 Rust、零外部依賴」，因此改用 zhhz。
+zhhz = "0.8"
+
 # GUI 波纹窗口
 minifb = "0.27"
+# 漢字 → 無聲調拼音（純 Rust 資料表，用於熱詞同音比對）
+pinyin = { version = "0.11", default-features = false, features = ["plain"] }
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.52", features = [
@@ -37,4 +44,5 @@ windows-sys = { version = "0.52", features = [
     "Win32_Graphics_Gdi",
     "Win32_System_Threading",
     "Win32_System_LibraryLoader",
+    "Win32_UI_Shell",
 ] }

@@ -1,22 +1,22 @@
-// src/preview.rs — Win32 原生文字预览窗口
+// src/preview.rs — Win32 原生文字預覽窗口
 //
-// 在波纹窗口正下方显示中文识别文字
-// 超过窗口宽度自动从右向左滚动
-// 独立线程运行消息循环
+// 在波紋窗口正下方顯示中文識別文字
+// 超過窗口寬度自動從右向左滾動
+// 獨立執行緒運行消息循環
 
 use std::sync::{Arc, Mutex};
 use std::sync::atomic::{AtomicBool, AtomicIsize, Ordering};
 
-/// 预览窗口宽度/高度
+/// 預覽窗口寬度/高度
 const PREVIEW_W: i32 = 340;
 const PREVIEW_H: i32 = 26;
-/// 滚动速度（像素/tick，tick=50ms）
+/// 滾動速度（像素/tick，tick=50ms）
 const SCROLL_SPEED: i32 = 2;
-/// 自定义消息 ID
+/// 自定義消息 ID
 const WM_UPDATE_TEXT: u32 = 0x0400 + 100; // WM_USER + 100
 const WM_HIDE_PREVIEW: u32 = 0x0400 + 101;
 const WM_SHOW_PREVIEW: u32 = 0x0400 + 102;
-/// 滚动定时器 ID
+/// 滾動定時器 ID
 const TIMER_SCROLL: usize = 1;
 
 pub struct PreviewWindow {
@@ -35,7 +35,7 @@ impl PreviewWindow {
             ready: Arc::new(AtomicBool::new(false)),
         };
 
-        // 启动 Win32 窗口线程
+        // 啟動 Win32 窗口執行緒
         #[cfg(target_os = "windows")]
         {
             let text = pw.text.clone();
@@ -44,7 +44,7 @@ impl PreviewWindow {
             std::thread::spawn(move || {
                 run_preview_thread(text, hwnd, ready);
             });
-            // 等窗口创建完成
+            // 等窗口建立完成
             while !pw.ready.load(Ordering::Relaxed) {
                 std::thread::sleep(std::time::Duration::from_millis(10));
             }
@@ -75,14 +75,6 @@ impl PreviewWindow {
         self.post_message(WM_HIDE_PREVIEW);
     }
 
-    pub fn is_visible(&self) -> bool {
-        self.visible.load(Ordering::Relaxed)
-    }
-
-    pub fn current_text(&self) -> String {
-        self.text.lock().unwrap().clone()
-    }
-
     #[cfg(target_os = "windows")]
     fn post_message(&self, msg: u32) {
         let h = self.hwnd.load(Ordering::Relaxed);
@@ -95,7 +87,7 @@ impl PreviewWindow {
 }
 
 // ═══════════════════════════════════════════
-//  Win32 窗口线程
+//  Win32 窗口執行緒
 // ═══════════════════════════════════════════
 
 #[cfg(target_os = "windows")]
@@ -105,11 +97,10 @@ fn run_preview_thread(
     ready: Arc<AtomicBool>,
 ) {
     use windows_sys::Win32::UI::WindowsAndMessaging::*;
-    use windows_sys::Win32::Graphics::Gdi::*;
     use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
 
     unsafe {
-        // 注册窗口类
+        // 註冊窗口類
         let class_name: Vec<u16> = "VoiceIME_Preview\0".encode_utf16().collect();
         let hinstance = GetModuleHandleW(std::ptr::null());
 
@@ -121,30 +112,30 @@ fn run_preview_thread(
             hInstance: hinstance,
             hIcon: 0,
             hCursor: LoadCursorW(0, IDC_ARROW),
-            hbrBackground: 0, // 我们自己画背景
+            hbrBackground: 0, // 我們自己畫背景
             lpszMenuName: std::ptr::null(),
             lpszClassName: class_name.as_ptr(),
         };
         RegisterClassW(&wc);
 
-        // 计算位置：屏幕上方居中，在波纹窗口下方
+        // 計算位置：螢幕上方居中，在波紋窗口下方
         let screen_w = GetSystemMetrics(SM_CXSCREEN);
         let x = (screen_w - PREVIEW_W) / 2;
-        let y = 36; // 波纹窗口高度(28) + 间距(8)
+        let y = 36; // 波紋窗口高度(28) + 間距(8)
 
-        // 创建窗口（初始隐藏）
+        // 建立窗口（初始隱藏）
         let hwnd = CreateWindowExW(
             WS_EX_TOOLWINDOW | WS_EX_TOPMOST | WS_EX_LAYERED | WS_EX_NOACTIVATE,
             class_name.as_ptr(),
-            std::ptr::null(), // 无标题
-            WS_POPUP,         // 无边框弹出
+            std::ptr::null(), // 無標題
+            WS_POPUP,         // 無邊框彈出
             x, y,
             PREVIEW_W, PREVIEW_H,
             0, 0, hinstance, std::ptr::null(),
         );
 
         if hwnd == 0 {
-            log::error!("预览窗口创建失败");
+            log::error!("預覽窗口建立失敗");
             ready.store(true, Ordering::Relaxed);
             return;
         }
@@ -152,7 +143,7 @@ fn run_preview_thread(
         // 透明度 85%
         SetLayeredWindowAttributes(hwnd, 0, 216, LWA_ALPHA);
 
-        // 将 text Arc 存入窗口 user data
+        // 將 text Arc 存入窗口 user data
         let state = Box::new(PreviewState {
             text,
             scroll_offset: 0,
@@ -163,9 +154,9 @@ fn run_preview_thread(
 
         hwnd_out.store(hwnd, Ordering::Relaxed);
         ready.store(true, Ordering::Relaxed);
-        log::debug!("预览窗口已创建: hwnd={}", hwnd);
+        log::debug!("預覽窗口已建立: hwnd={}", hwnd);
 
-        // 消息循环
+        // 消息循環
         let mut msg: MSG = std::mem::zeroed();
         while GetMessageW(&mut msg, 0, 0, 0) > 0 {
             TranslateMessage(&msg);
@@ -185,7 +176,7 @@ struct PreviewState {
 #[cfg(target_os = "windows")]
 unsafe fn create_font() -> isize {
     use windows_sys::Win32::Graphics::Gdi::*;
-    let face: Vec<u16> = "Microsoft YaHei\0".encode_utf16().collect();
+    let face: Vec<u16> = "Microsoft JhengHei\0".encode_utf16().collect();
     CreateFontW(
         -14,                    // height
         0,                      // width
@@ -221,7 +212,7 @@ unsafe extern "system" fn preview_wndproc(
             if let Some(s) = state {
                 s.scroll_offset = 0;
                 s.text_width = 0;
-                // 启动滚动定时器（50ms）
+                // 啟動滾動定時器（50ms）
                 SetTimer(hwnd, TIMER_SCROLL, 50, None);
             }
             ShowWindow(hwnd, SW_SHOWNA);
@@ -249,10 +240,10 @@ unsafe extern "system" fn preview_wndproc(
             if wparam == TIMER_SCROLL {
                 let state = get_state(hwnd);
                 if let Some(s) = state {
-                    // 如果文字宽度超出窗口，自动滚动
+                    // 如果文字寬度超出窗口，自動滾動
                     if s.text_width > PREVIEW_W - 16 {
                         s.scroll_offset += SCROLL_SPEED;
-                        // 滚动到末尾后回到起点
+                        // 滾動到末尾後回到起點
                         let max_scroll = s.text_width - (PREVIEW_W - 16) + 40;
                         if s.scroll_offset > max_scroll {
                             s.scroll_offset = 0;
@@ -276,7 +267,7 @@ unsafe extern "system" fn preview_wndproc(
                 FillRect(hdc, &rc, bg_brush);
                 DeleteObject(bg_brush as isize);
 
-                // 边框
+                // 邊框
                 let pen = CreatePen(PS_SOLID as i32, 1, 0x00504030); // RGB(48, 64, 80)
                 let old_pen = SelectObject(hdc, pen as isize);
                 MoveToEx(hdc, 0, 0, std::ptr::null_mut());
@@ -296,12 +287,12 @@ unsafe extern "system" fn preview_wndproc(
                     SetBkMode(hdc, TRANSPARENT as i32);
                     SetTextColor(hdc, 0x00F0D080); // RGB(128, 208, 240) — 青色
 
-                    // 计算文字宽度
+                    // 計算文字寬度
                     let mut size: SIZE = std::mem::zeroed();
                     GetTextExtentPoint32W(hdc, wide.as_ptr(), wide.len() as i32, &mut size);
                     s.text_width = size.cx;
 
-                    // 绘制文字（带滚动偏移）
+                    // 繪製文字（帶滾動偏移）
                     let text_x = 8 - s.scroll_offset;
                     let text_y = (PREVIEW_H - size.cy) / 2;
                     TextOutW(hdc, text_x, text_y, wide.as_ptr(), wide.len() as i32);

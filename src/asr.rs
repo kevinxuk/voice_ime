@@ -1,4 +1,4 @@
-// src/asr.rs — ASR 引擎（支持 Transducer 流式 / SenseVoice 离线）
+// src/asr.rs — ASR 引擎（支援 Transducer 流式 / SenseVoice 離線）
 
 use std::path::Path;
 use anyhow::{Context, Result};
@@ -12,14 +12,14 @@ use sherpa_onnx::{
 
 use crate::config::AppConfig;
 
-/// ASR 引擎（双模式封装）
+/// ASR 引擎（雙模式封裝）
 pub enum AsrEngine {
-    /// 流式 Transducer（边说边解码，支持热词）
+    /// 流式 Transducer（邊説邊解碼，支援熱詞）
     Streaming {
         recg: OnlineRecognizer,
         config: AppConfig,
     },
-    /// 离线 SenseVoice（一次性解码，更准确，自带标点）
+    /// 離線 SenseVoice（一次性解碼，更準確，自帶標點）
     Offline {
         recg: OfflineRecognizer,
         config: AppConfig,
@@ -66,9 +66,9 @@ impl AsrEngine {
         }
 
         let recg = OnlineRecognizer::create(&rconfig)
-            .context("Transducer 创建失败")?;
+            .context("Transducer 建立失敗")?;
 
-        log::info!("ASR 就绪 | Transducer | 线程 {}", cfg.asr.n_threads);
+        log::info!("ASR 就緒 | Transducer | 執行緒 {}", cfg.asr.n_threads);
         Ok(Self::Streaming { recg, config: cfg.clone() })
     }
 
@@ -81,20 +81,20 @@ impl AsrEngine {
             language: Some("auto".into()),
             use_itn: true,
         };
-        // SenseVoice 使用独立的 tokens 文件
+        // SenseVoice 使用獨立的 tokens 檔案
         let sv_tokens = format!("{}/{}", md, cfg.asr.sense_voice_tokens);
         rconfig.model_config.tokens = Some(sv_tokens);
         rconfig.model_config.num_threads = cfg.asr.n_threads;
         rconfig.model_config.provider = Some("cpu".to_string());
 
         let recg = OfflineRecognizer::create(&rconfig)
-            .context("SenseVoice 创建失败")?;
+            .context("SenseVoice 建立失敗")?;
 
-        log::info!("ASR 就绪 | SenseVoice | 线程 {}", cfg.asr.n_threads);
+        log::info!("ASR 就緒 | SenseVoice | 執行緒 {}", cfg.asr.n_threads);
         Ok(Self::Offline { recg, config: cfg.clone() })
     }
 
-    // ═══ 流式接口（Transducer 使用，SenseVoice 回退到攒音频）═══
+    // ═══ 流式接口（Transducer 使用，SenseVoice 回退到攢音訊）═══
 
     pub fn new_stream(&self) -> StreamHandle {
         match self {
@@ -127,7 +127,7 @@ impl AsrEngine {
             }
             (Self::Offline { .. }, StreamHandle::Buffer(buf)) => {
                 if buf.is_empty() { String::new() }
-                else { format!("录音中 ({:.1}s)...", buf.len() as f32 / 16000.0) }
+                else { format!("錄音中 ({:.1}s)...", buf.len() as f32 / 16000.0) }
             }
             _ => String::new(),
         }
@@ -162,13 +162,13 @@ impl AsrEngine {
     }
 }
 
-/// 流句柄（Online 用 OnlineStream，Offline 用音频缓冲区）
+/// 流控制代碼（Online 用 OnlineStream，Offline 用音訊緩衝區）
 pub enum StreamHandle {
     Online(OnlineStream),
     Buffer(Vec<f32>),
 }
 
-// ═══ 热词 BPE 转换（仅 Transducer 使用）═══
+// ═══ 熱詞 BPE 轉換（僅 Transducer 使用）═══
 
 fn prepare_hotwords_bpe(src: &Path, model_dir: &Path) -> Result<String> {
     let content = std::fs::read_to_string(src)?;
@@ -193,7 +193,7 @@ fn prepare_hotwords_bpe(src: &Path, model_dir: &Path) -> Result<String> {
     }
 
     std::fs::write(&bpe_path, &output)?;
-    log::info!("热词 BPE: {} 条", count);
+    log::info!("熱詞 BPE: {} 條", count);
     Ok(bpe_path.to_string_lossy().to_string())
 }
 
@@ -239,7 +239,7 @@ mod tests {
 
     #[test]
     fn test_parse_hotword_line() {
-        assert_eq!(parse_hotword_line("编程 6.0"), ("编程".into(), Some("6.0".into())));
+        assert_eq!(parse_hotword_line("編程 6.0"), ("編程".into(), Some("6.0".into())));
         assert_eq!(parse_hotword_line("人工智能"), ("人工智能".into(), None));
         assert_eq!(parse_hotword_line("A股 2.5"), ("A股".into(), Some("2.5".into())));
     }

@@ -1,6 +1,6 @@
-// src/ui.rs — 语音波纹可视化窗口
+// src/ui.rs — 語音波紋可視化窗口
 //
-// 启动流程: 加载中(进度) → 就绪(平直线) → 说话(波纹动画)
+// 啟動流程: 載入中(進度) → 就緒(平直線) → 説話(波紋動畫)
 
 use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
 use std::sync::Arc;
@@ -11,7 +11,7 @@ use minifb::{Window, WindowOptions, MouseButton};
 const WIN_W: usize = 160;
 const WIN_H: usize = 28;
 
-/// 波纹样式
+/// 波紋樣式
 #[derive(Clone, Copy, PartialEq, Eq)]
 #[repr(u8)]
 pub enum WaveStyle {
@@ -27,7 +27,7 @@ impl WaveStyle {
     }
 }
 
-/// 右键菜单 ID
+/// 右鍵選單 ID
 const MENU_SINE: u32 = 100;
 const MENU_BAR: u32 = 101;
 const MENU_DOT: u32 = 102;
@@ -35,21 +35,21 @@ const MENU_FLAT: u32 = 103;
 const MENU_SETTINGS: u32 = 150;
 const MENU_QUIT: u32 = 200;
 
-/// 共享状态
+/// 共享狀態
 pub struct UiState {
-    /// 当前音频能量 (0~255)
+    /// 當前音訊能量 (0~255)
     pub energy: Arc<AtomicU8>,
-    /// 波纹样式
+    /// 波紋樣式
     pub style: Arc<AtomicU8>,
-    /// 程序退出
+    /// 程式退出
     pub quit: Arc<AtomicBool>,
-    /// UI 阶段: 0=加载中 1=就绪 2=说话中 3=暂停
+    /// UI 階段: 0=載入中 1=就緒 2=説話中 3=暫停
     pub phase: Arc<AtomicU8>,
-    /// 加载进度 (0~100)
+    /// 載入進度 (0~100)
     pub progress: Arc<AtomicU8>,
-    /// 黄色闪烁剩余帧数（命令执行反馈）
+    /// 黃色閃爍剩餘幀數（命令執行反饋）
     pub flash_frames: Arc<AtomicU8>,
-    /// 打开设置信号
+    /// 打開設定信號
     pub open_settings: Arc<AtomicBool>,
 }
 
@@ -74,7 +74,7 @@ impl UiState {
     }
 }
 
-/// 启动 UI 窗口（阻塞当前线程）
+/// 啟動 UI 窗口（阻塞當前執行緒）
 pub fn run_ui(state: UiState) {
     let opts = WindowOptions {
         borderless: true,
@@ -87,7 +87,7 @@ pub fn run_ui(state: UiState) {
 
     let mut window = match Window::new("", WIN_W, WIN_H, opts) {
         Ok(w) => w,
-        Err(e) => { log::error!("窗口创建失败: {}", e); return; }
+        Err(e) => { log::error!("窗口建立失敗: {}", e); return; }
     };
 
     window.set_target_fps(30);
@@ -100,7 +100,7 @@ pub fn run_ui(state: UiState) {
     let mut right_was_down = false;
 
     while window.is_open() && !state.quit.load(Ordering::Relaxed) {
-        // 右键菜单
+        // 右鍵選單
         let right_down = window.get_mouse_down(MouseButton::Right);
         if right_down && !right_was_down {
             #[cfg(target_os = "windows")]
@@ -118,7 +118,7 @@ pub fn run_ui(state: UiState) {
         }
         right_was_down = right_down;
 
-        // 读取状态
+        // 讀取狀態
         let phase = state.phase.load(Ordering::Relaxed);
         let energy = state.energy.load(Ordering::Relaxed) as f32 / 255.0;
         let progress = state.progress.load(Ordering::Relaxed);
@@ -132,10 +132,10 @@ pub fn run_ui(state: UiState) {
             _ => render_waveform(&mut buf, WIN_W, WIN_H, energy, style, frame),
         }
 
-        // 闪烁覆盖（命令反馈）
+        // 閃爍覆蓋（命令反饋）
         let flash = state.flash_frames.load(Ordering::Relaxed);
         if flash > 0 {
-            let alpha = (flash as f32 / 15.0) * 0.5; // 最多 50% 黄色
+            let alpha = (flash as f32 / 15.0) * 0.5; // 最多 50% 黃色
             overlay_tint(&mut buf, rgb(255, 220, 0), alpha);
             state.flash_frames.store(flash - 1, Ordering::Relaxed);
         }
@@ -149,7 +149,7 @@ pub fn run_ui(state: UiState) {
 }
 
 // ═══════════════════════════════════════════
-//  渲染: 加载中
+//  渲染: 載入中
 // ═══════════════════════════════════════════
 
 fn render_loading(buf: &mut [u32], w: usize, h: usize, progress: u8, frame: u64) {
@@ -157,19 +157,19 @@ fn render_loading(buf: &mut [u32], w: usize, h: usize, progress: u8, frame: u64)
     buf.fill(bg);
     draw_border(buf, w, h, rgb(60, 60, 80));
 
-    // 进度条背景
+    // 進度條背景
     let bar_y = h / 2;
     let bar_x_start = 8;
     let bar_x_end = w - 8;
     let bar_width = bar_x_end - bar_x_start;
 
-    // 进度条轨道
+    // 進度條軌道
     for x in bar_x_start..bar_x_end {
         set_px(buf, w, x, bar_y, rgb(40, 40, 60));
         set_px(buf, w, x, bar_y - 1, rgb(40, 40, 60));
     }
 
-    // 进度条填充
+    // 進度條填充
     let fill_end = bar_x_start + (bar_width * progress as usize) / 100;
     for x in bar_x_start..fill_end {
         let color = rgb(80, 180, 255);
@@ -177,19 +177,19 @@ fn render_loading(buf: &mut [u32], w: usize, h: usize, progress: u8, frame: u64)
         set_px(buf, w, x, bar_y - 1, color);
     }
 
-    // 加载动画点 (脉冲)
+    // 載入動畫點 (脈衝)
     let dot_x = bar_x_start + ((frame as usize * 2) % bar_width);
     if dot_x < fill_end {
         set_px(buf, w, dot_x, bar_y, rgb(255, 255, 255));
         set_px(buf, w, dot_x, bar_y - 1, rgb(255, 255, 255));
     }
 
-    // 文字提示 "加载中..." 用像素字
+    // 文字提示 "載入中..." 用像素字
     draw_text_loading(buf, w, h, progress);
 }
 
 // ═══════════════════════════════════════════
-//  渲染: 就绪
+//  渲染: 就緒
 // ═══════════════════════════════════════════
 
 fn render_ready(buf: &mut [u32], w: usize, h: usize, frame: u64) {
@@ -199,19 +199,19 @@ fn render_ready(buf: &mut [u32], w: usize, h: usize, frame: u64) {
 
     let mid_y = h / 2;
 
-    // 绿色呼吸灯效果
+    // 綠色呼吸燈效果
     let breath = ((frame as f64 * 0.05).sin() * 0.3 + 0.7) as f32;
     let g = (180.0 * breath) as u8;
     let color = rgb(40, g, 80);
 
-    // 中间平直线 + 轻微起伏
+    // 中間平直線 + 輕微起伏
     for x in 4..w - 4 {
         let wobble = ((x as f64 + frame as f64 * 0.5) * 0.1).sin() * 1.0;
         let y = (mid_y as f64 + wobble) as usize;
         set_px(buf, w, x, y, color);
     }
 
-    // "就绪" 指示点
+    // "就緒" 指示點
     let dot_color = rgb(60, 220, 100);
     set_px(buf, w, 3, mid_y, dot_color);
     set_px(buf, w, 4, mid_y, dot_color);
@@ -220,7 +220,7 @@ fn render_ready(buf: &mut [u32], w: usize, h: usize, frame: u64) {
 }
 
 // ═══════════════════════════════════════════
-//  渲染: 暂停中
+//  渲染: 暫停中
 // ═══════════════════════════════════════════
 
 fn render_paused(buf: &mut [u32], w: usize, h: usize, frame: u64) {
@@ -230,17 +230,17 @@ fn render_paused(buf: &mut [u32], w: usize, h: usize, frame: u64) {
 
     let mid_y = h / 2;
 
-    // 暗红色呼吸灯
+    // 暗紅色呼吸燈
     let breath = ((frame as f64 * 0.04).sin() * 0.3 + 0.7) as f32;
     let r = (200.0 * breath) as u8;
     let line_color = rgb(r.saturating_sub(100), 30, 30);
 
-    // 中间暗红平直线
+    // 中間暗紅平直線
     for x in 14..w - 4 {
         set_px(buf, w, x, mid_y, line_color);
     }
 
-    // 左侧 ⏸ 图标（两条竖线）
+    // 左側 ⏸ 圖標（兩條豎線）
     let pause_color = rgb(230, 80, 80);
     let icon_x = 5;
     let icon_top = mid_y.saturating_sub(5);
@@ -254,7 +254,7 @@ fn render_paused(buf: &mut [u32], w: usize, h: usize, frame: u64) {
 }
 
 // ═══════════════════════════════════════════
-//  渲染: 波纹 (说话中)
+//  渲染: 波紋 (説話中)
 // ═══════════════════════════════════════════
 
 fn render_waveform(buf: &mut [u32], w: usize, h: usize, energy: f32, style: WaveStyle, frame: u64) {
@@ -316,15 +316,15 @@ fn render_waveform(buf: &mut [u32], w: usize, h: usize, energy: f32, style: Wave
 }
 
 // ═══════════════════════════════════════════
-//  像素文字: "加载中 XX%"
+//  像素文字: "載入中 XX%"
 // ═══════════════════════════════════════════
 
 fn draw_text_loading(buf: &mut [u32], w: usize, h: usize, progress: u8) {
-    // 简单的 3x5 数字像素字体绘制进度百分比
-    let text_y = h / 2 - 5; // 进度条上方
+    // 簡單的 3x5 數字像素字體繪製進度百分比
+    let text_y = h / 2 - 5; // 進度條上方
     let text_color = rgb(160, 200, 240);
 
-    // 绘制百分比数字 (居中)
+    // 繪製百分比數字 (居中)
     let pct_str = format!("{}%", progress);
     let char_w = 4;
     let total_w = pct_str.len() * char_w;
@@ -424,11 +424,11 @@ fn show_popup_menu_win32(hwnd: isize) -> Option<u32> {
 
         let items: &[(u32, &str)] = &[
             (MENU_SINE, "正弦波 ～～\0"),
-            (MENU_BAR,  "柱状条 ▐▌\0"),
-            (MENU_DOT,  "点阵 ·•·\0"),
-            (MENU_FLAT, "平直线 ──\0"),
+            (MENU_BAR,  "柱狀條 ▐▌\0"),
+            (MENU_DOT,  "點陣 ·•·\0"),
+            (MENU_FLAT, "平直線 ──\0"),
             (0, "-\0"),
-            (MENU_SETTINGS, "设置...\0"),
+            (MENU_SETTINGS, "設定...\0"),
             (0, "-\0"),
             (MENU_QUIT, "退出\0"),
         ];
@@ -466,7 +466,7 @@ fn blend(c1: u32, c2: u32, t: f32) -> u32 {
     rgb(r, g, b)
 }
 
-/// 全屏黄色叠加（命令反馈闪烁）
+/// 全屏黃色疊加（命令反饋閃爍）
 fn overlay_tint(buf: &mut [u32], tint: u32, alpha: f32) {
     let a = alpha.clamp(0.0, 1.0);
     for px in buf.iter_mut() {

@@ -1,17 +1,17 @@
-// src/bigram.rs — Bigram 频率表（加载 + 查询 + 运行时更新）
+// src/bigram.rs — Bigram 頻率表（載入 + 查詢 + 運行時更新）
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
-/// Bigram 频率表
+/// Bigram 頻率表
 pub struct BigramTable {
     table: HashMap<(char, char), u32>,
     path: PathBuf,
-    updates: u32, // 未保存的更新次数
+    updates: u32, // 未儲存的更新次數
 }
 
 impl BigramTable {
-    /// 从 bigram.bin 加载（文本格式：每行 "字1字2\tfreq"）
+    /// 從 bigram.bin 載入（文本格式：每行 "字1字2\tfreq"）
     pub fn load(path: &Path) -> Self {
         let mut table = HashMap::new();
 
@@ -31,7 +31,7 @@ impl BigramTable {
             }
         }
 
-        log::info!("Bigram 加载: {} 条", table.len());
+        log::info!("Bigram 載入: {} 條", table.len());
         Self {
             table,
             path: path.to_path_buf(),
@@ -39,12 +39,12 @@ impl BigramTable {
         }
     }
 
-    /// 查询二字组合频率
+    /// 查詢二字組合頻率
     pub fn freq(&self, c1: char, c2: char) -> u32 {
         self.table.get(&(c1, c2)).copied().unwrap_or(0)
     }
 
-    /// 记录文本中的 bigram（运行时学习）
+    /// 記錄文本中的 bigram（運行時學習）
     pub fn record_text(&mut self, text: &str) {
         let chars: Vec<char> = text.chars()
             .filter(|c| is_content_char(*c))
@@ -56,13 +56,13 @@ impl BigramTable {
         }
         self.updates += 1;
 
-        // 每 20 次更新保存一次
+        // 每 20 次更新儲存一次
         if self.updates >= 20 {
             self.save();
         }
     }
 
-    /// 调整文本中所有 bigram 的频率（正值=提升，负值=降低）
+    /// 調整文本中所有 bigram 的頻率（正值=提升，負值=降低）
     pub fn adjust_text(&mut self, text: &str, delta: i32) {
         let chars: Vec<char> = text.chars()
             .filter(|c| is_content_char(*c))
@@ -79,7 +79,7 @@ impl BigramTable {
         self.updates += 1;
     }
 
-    /// 保存到磁盘
+    /// 儲存到磁盤
     pub fn save(&mut self) {
         if self.updates == 0 { return; }
 
@@ -93,7 +93,7 @@ impl BigramTable {
         }
 
         if let Err(e) = std::fs::write(&self.path, &content) {
-            log::warn!("Bigram 保存失败: {}", e);
+            log::warn!("Bigram 儲存失敗: {}", e);
         } else {
             self.updates = 0;
         }
@@ -114,7 +114,7 @@ fn is_content_char(c: char) -> bool {
     if (0x4E00..=0x9FFF).contains(&cp) || (0x3400..=0x4DBF).contains(&cp) {
         return true;
     }
-    // ASCII 字母数字
+    // ASCII 字母數字
     if c.is_ascii_alphanumeric() {
         return true;
     }

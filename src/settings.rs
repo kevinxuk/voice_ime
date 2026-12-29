@@ -1,11 +1,11 @@
-// src/settings.rs — 设置界面（HTML页面 + 微型 HTTP 服务器）
+// src/settings.rs — 設定介面（HTML頁面 + 微型 HTTP 伺服器）
 //
-// 点击"设置"后:
-// 1. 启动本地 HTTP 服务器（端口 17630）
-// 2. 生成 HTML 设置页面
-// 3. 用系统浏览器打开 http://127.0.0.1:17630
-// 4. 用户编辑配置后点保存，HTTP POST 接收并写入文件
-// 5. 保存完成页面提示"已保存，重启生效"
+// 點按"設定"後:
+// 1. 啟動本地 HTTP 伺服器（端口 17630）
+// 2. 生成 HTML 設定頁面
+// 3. 用系統瀏覽器打開 http://127.0.0.1:17630
+// 4. 用戶編輯配置後點儲存，HTTP POST 接收並寫入檔案
+// 5. 儲存完成頁面提示"已儲存，重啟生效"
 
 use std::io::{Read, Write, BufRead, BufReader};
 use std::net::TcpListener;
@@ -14,7 +14,7 @@ use std::thread;
 
 const PORT: u16 = 17630;
 
-/// 启动设置服务器（非阻塞，在独立线程运行）
+/// 啟動設定伺服器（非阻塞，在獨立執行緒運行）
 pub fn open_settings(model_dir: &Path) {
     let model_dir = model_dir.to_path_buf();
     let exe_dir = std::env::current_exe()
@@ -24,13 +24,13 @@ pub fn open_settings(model_dir: &Path) {
 
     thread::spawn(move || {
         if let Err(e) = run_settings_server(&exe_dir, &model_dir) {
-            log::error!("设置服务器错误: {}", e);
+            log::error!("設定伺服器錯誤: {}", e);
         }
     });
 
-    // 打开浏览器
+    // 打開瀏覽器
     let url = format!("http://127.0.0.1:{}", PORT);
-    log::info!("打开设置页面: {}", url);
+    log::info!("打開設定頁面: {}", url);
     let _ = std::process::Command::new("cmd")
         .args(["/c", "start", "", &url])
         .spawn();
@@ -39,9 +39,9 @@ pub fn open_settings(model_dir: &Path) {
 fn run_settings_server(exe_dir: &Path, model_dir: &Path) -> anyhow::Result<()> {
     let listener = TcpListener::bind(format!("127.0.0.1:{}", PORT))?;
     listener.set_nonblocking(false)?;
-    log::info!("设置服务器启动: 127.0.0.1:{}", PORT);
+    log::info!("設定伺服器啟動: 127.0.0.1:{}", PORT);
 
-    // 只服务前几个请求，用完自动关闭（防止端口泄露）
+    // 只服務前幾個請求，用完自動關閉（防止端口泄露）
     let mut request_count = 0;
     let max_requests = 20;
 
@@ -58,7 +58,7 @@ fn run_settings_server(exe_dir: &Path, model_dir: &Path) -> anyhow::Result<()> {
         let mut request_line = String::new();
         reader.read_line(&mut request_line)?;
 
-        // 读取 headers
+        // 讀取 headers
         let mut content_length: usize = 0;
         let mut headers = String::new();
         loop {
@@ -73,7 +73,7 @@ fn run_settings_server(exe_dir: &Path, model_dir: &Path) -> anyhow::Result<()> {
         }
 
         if request_line.starts_with("GET / ") || request_line.starts_with("GET /index") {
-            // 返回设置页面
+            // 返回設定頁面
             let html = generate_settings_html(exe_dir, model_dir);
             let body_bytes = html.as_bytes();
             let header = format!(
@@ -83,17 +83,17 @@ fn run_settings_server(exe_dir: &Path, model_dir: &Path) -> anyhow::Result<()> {
             stream.write_all(header.as_bytes())?;
             stream.write_all(body_bytes)?;
         } else if request_line.starts_with("POST /save") {
-            // 读取 body
+            // 讀取 body
             let mut body = vec![0u8; content_length];
             reader.read_exact(&mut body)?;
             let body_str = String::from_utf8_lossy(&body);
 
             // 解析 form data
             let result = handle_save(exe_dir, model_dir, &body_str);
-            let msg = if result.is_ok() { "保存成功！重启程序后生效。" } else { "保存失败，请检查文件权限。" };
+            let msg = if result.is_ok() { "儲存成功！重啟程式後生效。" } else { "儲存失敗，請檢查檔案權限。" };
             let html = format!(r#"<!DOCTYPE html><html><head><meta charset="utf-8"><title>Voice IME</title></head>
 <body style="font-family:sans-serif;text-align:center;padding:60px;background:#1a1a2e;color:#eee">
-<h2>{}</h2><p><a href="/" style="color:#4fc3f7">返回设置</a></p>
+<h2>{}</h2><p><a href="/" style="color:#4fc3f7">返回設定</a></p>
 </body></html>"#, msg);
             let body_bytes = html.as_bytes();
             let header = format!(
@@ -108,7 +108,7 @@ fn run_settings_server(exe_dir: &Path, model_dir: &Path) -> anyhow::Result<()> {
         }
     }
 
-    log::info!("设置服务器已关闭");
+    log::info!("設定伺服器已關閉");
     Ok(())
 }
 
@@ -116,39 +116,39 @@ fn handle_save(exe_dir: &Path, model_dir: &Path, body: &str) -> anyhow::Result<(
     // URL-decode form data
     let params = parse_form(body);
 
-    // 保存 voice_ime.toml
+    // 儲存 voice_ime.toml
     if let Some(toml_content) = params.get("config_toml") {
         let decoded = url_decode(toml_content);
         std::fs::write(exe_dir.join("voice_ime.toml"), decoded)?;
-        log::info!("已保存 voice_ime.toml");
+        log::info!("已儲存 voice_ime.toml");
     }
 
-    // 保存 hotwords.txt
+    // 儲存 hotwords.txt
     if let Some(hw) = params.get("hotwords") {
         let decoded = url_decode(hw);
         std::fs::write(model_dir.join("hotwords.txt"), decoded)?;
-        log::info!("已保存 hotwords.txt");
+        log::info!("已儲存 hotwords.txt");
     }
 
-    // 保存 corrections.txt
+    // 儲存 corrections.txt
     if let Some(corr) = params.get("corrections") {
         let decoded = url_decode(corr);
         std::fs::write(model_dir.join("corrections.txt"), decoded)?;
-        log::info!("已保存 corrections.txt");
+        log::info!("已儲存 corrections.txt");
     }
 
-    // 保存 commands.toml
+    // 儲存 commands.toml
     if let Some(cmds) = params.get("commands") {
         let decoded = url_decode(cmds);
         std::fs::write(model_dir.join("commands.toml"), decoded)?;
-        log::info!("已保存 commands.toml");
+        log::info!("已儲存 commands.toml");
     }
 
     Ok(())
 }
 
 fn generate_settings_html(exe_dir: &Path, model_dir: &Path) -> String {
-    // 读取当前配置内容（去除 BOM）
+    // 讀取當前配置內容（去除 BOM）
     let config_toml = read_file_utf8(&exe_dir.join("voice_ime.toml"))
         .unwrap_or_else(|| default_config_toml());
     let hotwords = read_file_utf8(&model_dir.join("hotwords.txt"))
@@ -159,13 +159,13 @@ fn generate_settings_html(exe_dir: &Path, model_dir: &Path) -> String {
         .unwrap_or_default();
 
     format!(r#"<!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="zh-HK">
 <head>
 <meta charset="utf-8">
-<title>Voice IME 设置</title>
+<title>Voice IME 設定</title>
 <style>
 * {{ margin:0; padding:0; box-sizing:border-box; }}
-body {{ font-family: -apple-system, "Microsoft YaHei", sans-serif; background:#0d1117; color:#c9d1d9; padding:20px; }}
+body {{ font-family: -apple-system, "Microsoft JhengHei", "Microsoft YaHei", sans-serif; background:#0d1117; color:#c9d1d9; padding:20px; }}
 h1 {{ color:#58a6ff; margin-bottom:20px; font-size:22px; }}
 h2 {{ color:#79c0ff; margin:20px 0 10px; font-size:16px; border-bottom:1px solid #21262d; padding-bottom:6px; }}
 .tab-bar {{ display:flex; gap:2px; margin-bottom:15px; }}
@@ -183,42 +183,42 @@ input[type=text],input[type=number] {{ width:100%; padding:6px 10px; background:
 </style>
 </head>
 <body>
-<h1>Voice IME 设置</h1>
+<h1>Voice IME 設定</h1>
 
 <div class="tab-bar">
-  <div class="tab active" onclick="switchTab('general')">基本设置</div>
-  <div class="tab" onclick="switchTab('hotwords')">热词</div>
-  <div class="tab" onclick="switchTab('corrections')">纠错映射</div>
-  <div class="tab" onclick="switchTab('commands')">语音命令</div>
+  <div class="tab active" onclick="switchTab('general')">基本設定</div>
+  <div class="tab" onclick="switchTab('hotwords')">熱詞</div>
+  <div class="tab" onclick="switchTab('corrections')">糾錯對照</div>
+  <div class="tab" onclick="switchTab('commands')">語音命令</div>
 </div>
 
 <form method="POST" action="/save">
 
 <div id="panel-general" class="panel active">
-<h2>基本配置 (voice_ime.toml)</h2>
-<p class="note">修改后保存，重启程序生效。</p>
+<h2>基本設定 (voice_ime.toml)</h2>
+<p class="note">修改後儲存，重啟程式生效。</p>
 <textarea name="config_toml" rows="16">{config_toml}</textarea>
 </div>
 
 <div id="panel-hotwords" class="panel">
-<h2>热词表 (hotwords.txt)</h2>
-<p class="note">每行一个词。模型会优先识别热词中的内容。</p>
+<h2>熱詞表 (hotwords.txt)</h2>
+<p class="note">每行一個詞，可加空格＋權重（例：編程 6.0）。transducer 模式直接用於解碼加分；SenseVoice 模式改以「同音糾正」後處理，開關在 voice_ime.toml 的 [hotwords] post_correct。</p>
 <textarea name="hotwords" rows="20">{hotwords}</textarea>
 </div>
 
 <div id="panel-corrections" class="panel">
-<h2>纠错映射 (corrections.txt)</h2>
-<p class="note">格式：错误词→正确词。识别结果会自动替换。# 开头为注释。</p>
+<h2>糾錯對照 (corrections.txt)</h2>
+<p class="note">格式：錯誤詞→正確詞。識別結果會自動替換。# 開頭為註釋。</p>
 <textarea name="corrections" rows="20">{corrections}</textarea>
 </div>
 
 <div id="panel-commands" class="panel">
-<h2>语音命令 (commands.toml)</h2>
-<p class="note">TOML 格式。triggers=触发词列表，action=动作类型，target=参数。</p>
+<h2>語音命令 (commands.toml)</h2>
+<p class="note">TOML 格式。triggers=觸發詞列表，action=動作類型，target=參數。</p>
 <textarea name="commands" rows="20">{commands}</textarea>
 </div>
 
-<button type="submit" class="btn">保存所有设置</button>
+<button type="submit" class="btn">儲存所有設定</button>
 </form>
 
 <script>
@@ -239,23 +239,7 @@ function switchTab(name) {{
 }
 
 fn default_config_toml() -> String {
-    r#"[asr]
-n_threads = 4
-decoding_method = "greedy_search"
-model_type = "transducer"
-
-[audio]
-sample_rate = 16000
-channels = 1
-vad_threshold = 0.01
-silence_duration_ms = 500
-min_speech_duration_ms = 300
-buffer_frames = 1024
-use_vad_endpoint = false
-
-[hotkey]
-toggle = "Ctrl+Alt+V"
-"#.to_string()
+    crate::config::DEFAULT_TOML.to_string()
 }
 
 fn html_escape(s: &str) -> String {
@@ -265,7 +249,7 @@ fn html_escape(s: &str) -> String {
      .replace('"', "&quot;")
 }
 
-/// 读取文件为 UTF-8 字符串，自动去除 BOM
+/// 讀取檔案為 UTF-8 字串，自動去除 BOM
 fn read_file_utf8(path: &Path) -> Option<String> {
     let bytes = std::fs::read(path).ok()?;
     // 去除 UTF-8 BOM (EF BB BF)
@@ -288,7 +272,7 @@ fn parse_form(body: &str) -> std::collections::HashMap<String, String> {
 }
 
 fn url_decode(s: &str) -> String {
-    // 先将 %XX 转为原始字节，+ 转为空格
+    // 先將 %XX 轉為原始字節，+ 轉為空格
     let mut bytes: Vec<u8> = Vec::with_capacity(s.len());
     let mut chars = s.as_bytes().iter();
 
@@ -313,7 +297,7 @@ fn url_decode(s: &str) -> String {
         }
     }
 
-    // 字节序列按 UTF-8 解码（正确处理中文）
+    // 字節序列按 UTF-8 解碼（正確處理中文）
     String::from_utf8(bytes).unwrap_or_else(|e| {
         String::from_utf8_lossy(e.as_bytes()).to_string()
     })
